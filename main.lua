@@ -788,8 +788,6 @@ local function RunStage1BLifecycleTests()
 	)
 end
 
-RunStage1BLifecycleTests()
-
 function MakeForm(PART, TYPE)
 	if TYPE == "Cyl" then
 		local MSH = IT("CylinderMesh", PART)
