@@ -10,6 +10,10 @@ Duration = 15;
 
 -- Script Source
 script=game:GetObjects("rbxassetid://2967724627")[1]["FakeMouseMainConversion"]
+print("[BOOT CHECK] isfile:", type(isfile))
+print("[BOOT CHECK] writefile:", type(writefile))
+print("[BOOT CHECK] game.HttpGet:", type(game.HttpGet))
+print("[BOOT CHECK] game.GetObjects:", type(game.GetObjects))
 -- Soundtrack
 if not isfile("Internal.mp3") then 
 	writefile("Internal.mp3",game:HttpGet("https://github.com/gObl00x/Soundtracks/raw/refs/heads/main/Internal.mp3"))
