@@ -986,7 +986,7 @@ function Intro()
 
 for i = 1, INTRO_EFFECT_COUNT do
 		Swait()
-		E = E - 0.0032
+		E = E - 0.016
 		local AREA = CF(POS) * ANGLES(RAD(0), RAD(MRANDOM(0, 360)), RAD(0)) * CF(0, 0, MRANDOM(2, 18))
 		local TIMER = MRANDOM(20, 80)
 		WACKYEFFECT({
