@@ -1557,6 +1557,9 @@ function Throw()
 			UNDO()
 		end
 	end
+	 -- Always restore humanoid movement after Throw.
+    Humanoid.PlatformStand = false
+    UNANCHOR = true
 	REPLAY = false
 	ATTACK = false
 	Rooted = false
