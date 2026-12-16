@@ -79,6 +79,8 @@ local CONFIG = {
 	ActionDebounce = 0.18,
 	ShiftLockResponsiveness = 25,
 	ShiftLockMaxTorque = 100000,
+	DefaultWalkSpeed = 16,
+	MaxWalkSpeed = 16,
 	MaxConcurrentEffects = 48,
 	AfterimageStepDistance = 4.5,
 	AfterimageMinInterval = 0.08,
@@ -117,7 +119,24 @@ local cleanupEntries: { CleanupEntry } = {}
 local connections: { RBXScriptConnection } = {}
 local threads: { thread } = {}
 
+local function pruneInactiveEntries(list: { CleanupEntry }): ()
+	local writeIdx = 1
+	for readIdx = 1, #list do
+		local item = list[readIdx]
+		if item.active then
+			list[writeIdx] = item
+			writeIdx += 1
+		end
+	end
+	for i = #list, writeIdx, -1 do
+		list[i] = nil
+	end
+end
+
 local function registerCleanup(fn: () -> ()): CleanupEntry
+	if #cleanupEntries > 128 then
+		pruneInactiveEntries(cleanupEntries)
+	end
 	local entry: CleanupEntry = {
 		fn = fn,
 		active = true,
@@ -510,8 +529,12 @@ local attackActive = false
 local replayActive = false
 local activeFollowUpMove: "Throw" | "Uppercut" | nil = nil
 local rootedActive = false
+local introLockActive = false
+local introLockedCFrame: CFrame? = nil
+local introSavedJumpPower: number? = nil
+local introSavedJumpHeight: number? = nil
 local disableJump = false
-local moveSpeed = 16
+local moveSpeed = math.clamp(CONFIG.DefaultWalkSpeed, 0, CONFIG.MaxWalkSpeed)
 local sineCounter = 0
 local auraAlpha = 1.32
 local activeEffectsCount = 0
@@ -540,6 +563,19 @@ local baseRightShoulderC0 = CF(1, 0.5, 0) * ANGLES(RAD(0), RAD(90), RAD(0))
 local baseLeftShoulderC0 = CF(-1, 0.5, 0) * ANGLES(RAD(0), RAD(-90), RAD(0))
 local baseRightHipC0 = CF(1, -1, 0) * ANGLES(RAD(0), RAD(90), RAD(0))
 local baseLeftHipC0 = CF(-1, -1, 0) * ANGLES(RAD(0), RAD(-90), RAD(0))
+
+local function registerRigCleanup(fn: () -> ()): CleanupEntry
+	if #rigCleanupEntries > 128 then
+		pruneInactiveEntries(rigCleanupEntries)
+	end
+	local entry = registerCleanup(fn)
+	table.insert(rigCleanupEntries, entry)
+	return entry
+end
+
+local function setMoveSpeed(desired: number): ()
+	moveSpeed = math.clamp(desired, 0, CONFIG.MaxWalkSpeed)
+end
 
 local function rollDamage(range: DamageRange): number
 	local low = math.max(0, math.min(range.Min, range.Max))
@@ -573,6 +609,25 @@ local function syncHudVisualStates(): ()
 	end
 end
 
+local function releaseIntroLock(rig: RigBundle?): ()
+	if rig and rig.humanoid.Parent ~= nil then
+		if introSavedJumpPower ~= nil then
+			rig.humanoid.JumpPower = introSavedJumpPower
+		end
+		if introSavedJumpHeight ~= nil then
+			rig.humanoid.JumpHeight = introSavedJumpHeight
+		end
+		rig.humanoid.PlatformStand = false
+	end
+	if rig and rig.rootPart.Parent ~= nil then
+		rig.rootPart.Anchored = false
+	end
+	introLockActive = false
+	introLockedCFrame = nil
+	introSavedJumpPower = nil
+	introSavedJumpHeight = nil
+end
+
 local function clearRigState(): ()
 	for _, c in ipairs(rigConnections) do
 		if c.Connected then
@@ -591,6 +646,9 @@ local function clearRigState(): ()
 		orientationAttachment:Destroy()
 		orientationAttachment = nil
 	end
+
+	setMoveSpeed(CONFIG.DefaultWalkSpeed)
+	releaseIntroLock(activeRig)
 
 	if activeRig then
 		if originalAutoRotate ~= nil then
@@ -716,7 +774,7 @@ end
 trackConn(shiftLockButton.Activated:Connect(toggleShiftLock))
 
 local function resolveCustomAsset(filePath: string): string?
-	local env = getfenv()
+	local env = (getfenv :: () -> { [string]: any })()
 	local assetFn = env.getcustomasset or env.getsynasset
 	if type(assetFn) == "function" then
 		local ok, res = pcall(assetFn, filePath)
@@ -728,7 +786,7 @@ local function resolveCustomAsset(filePath: string): string?
 end
 
 local function ensureExecutorSoundtrack(): string?
-	local env = getfenv()
+	local env = (getfenv :: () -> { [string]: any })()
 	local isFileFn = env.isfile
 	local writeFileFn = env.writefile
 	local httpFn = env.request or env.http_request
@@ -870,6 +928,23 @@ local function playSound(soundId: number, parent: Instance, volume: number, spee
 	sound.Volume = volume
 	sound.PlaybackSpeed = speed
 	sound.Parent = parent
+
+	local cleaned = false
+	local function cleanupSound(): ()
+		if cleaned then
+			return
+		end
+		cleaned = true
+		if sound.Parent ~= nil then
+			sound:Destroy()
+		end
+	end
+
+	local entry = registerRigCleanup(cleanupSound)
+	sound.Ended:Once(function()
+		releaseCleanup(entry, true)
+	end)
+
 	sound:Play()
 	Debris:AddItem(sound, 6)
 end
@@ -927,6 +1002,7 @@ local function spawnWackyEffect(parent: Instance, spec: EffectSpec): ()
 	part.Parent = parent
 
 	local cleaned = false
+	local entry: CleanupEntry? = nil
 	local function cleanupPart(): ()
 		if cleaned then
 			return
@@ -938,8 +1014,7 @@ local function spawnWackyEffect(parent: Instance, spec: EffectSpec): ()
 		activeEffectsCount = math.max(activeEffectsCount - 1, 0)
 	end
 
-	local entry = registerCleanup(cleanupPart)
-	table.insert(rigCleanupEntries, entry)
+	entry = registerRigCleanup(cleanupPart)
 
 	trackThread(task.spawn(function()
 		local elapsed = 0
@@ -962,7 +1037,9 @@ local function spawnWackyEffect(parent: Instance, spec: EffectSpec): ()
 				part.Size = part.Size + spec.scaleStep * (dt * 60)
 			end
 		end
-		releaseCleanup(entry, true)
+		if entry then
+			releaseCleanup(entry, true)
+		end
 	end))
 end
 
@@ -1002,6 +1079,7 @@ local function spawnShadowAfterimage(shadow: ShadowBundle): ()
 	end
 
 	local cleaned = false
+	local entry: CleanupEntry? = nil
 	local function cleanupGhosts(): ()
 		if cleaned then
 			return
@@ -1016,8 +1094,7 @@ local function spawnShadowAfterimage(shadow: ShadowBundle): ()
 		table.clear(ghosts)
 	end
 
-	local entry = registerCleanup(cleanupGhosts)
-	table.insert(rigCleanupEntries, entry)
+	entry = registerRigCleanup(cleanupGhosts)
 
 	trackThread(task.spawn(function()
 		local elapsed = 0
@@ -1035,7 +1112,9 @@ local function spawnShadowAfterimage(shadow: ShadowBundle): ()
 				end
 			end
 		end
-		releaseCleanup(entry, true)
+		if entry then
+			releaseCleanup(entry, true)
+		end
 	end))
 end
 
@@ -1073,11 +1152,11 @@ local function setupShadow(rig: RigBundle): ShadowBundle?
 	sanitizeShadowClone(clone)
 	clone.Name = LocalPlayer.Name .. "'s War"
 	clone.Parent = nil
-	table.insert(rigCleanupEntries, registerCleanup(function()
+	registerRigCleanup(function()
 		if clone.Parent ~= nil then
 			clone:Destroy()
 		end
-	end))
+	end)
 
 	local hrp = clone:FindFirstChild("HumanoidRootPart")
 	local torso = clone:FindFirstChild("Torso")
@@ -1146,11 +1225,11 @@ local function setupShadow(rig: RigBundle): ShadowBundle?
 	local effectsFolder = Instance.new("Folder")
 	effectsFolder.Name = "Effects"
 	effectsFolder.Parent = rig.character
-	table.insert(rigCleanupEntries, registerCleanup(function()
+	registerRigCleanup(function()
 		if effectsFolder.Parent ~= nil then
 			effectsFolder:Destroy()
 		end
-	end))
+	end)
 
 	return {
 		model = clone,
@@ -1172,10 +1251,34 @@ local function setupShadow(rig: RigBundle): ShadowBundle?
 	}
 end
 
+local function enforceIntroLock(rig: RigBundle): ()
+	if not introLockActive then
+		return
+	end
+	rig.humanoid.WalkSpeed = 0
+	rig.humanoid.Jump = false
+	rig.humanoid.JumpPower = 0
+	rig.humanoid.JumpHeight = 0
+	rig.humanoid.PlatformStand = true
+	rig.rootPart.AssemblyLinearVelocity = Vector3.zero
+	rig.rootPart.AssemblyAngularVelocity = Vector3.zero
+	rig.rootPart.Anchored = true
+	if introLockedCFrame then
+		rig.rootPart.CFrame = introLockedCFrame
+	end
+end
+
 local function playIntro(rig: RigBundle, shadow: ShadowBundle): ()
 	attackActive = true
 	rootedActive = true
+	disableJump = true
+	introLockActive = true
+	introLockedCFrame = rig.rootPart.CFrame
+	introSavedJumpPower = rig.humanoid.JumpPower
+	introSavedJumpHeight = rig.humanoid.JumpHeight
 	currentPoseName = "Intro"
+	enforceIntroLock(rig)
+
 	playSound(CONFIG.RoarSoundId, shadow.effectsFolder, 4, 1)
 
 	local _, groundPos = castRay(
@@ -1189,6 +1292,7 @@ local function playIntro(rig: RigBundle, shadow: ShadowBundle): ()
 		if not activeRig or not activeShadow then
 			break
 		end
+		enforceIntroLock(activeRig)
 		local ringCf = CF(groundPos) * ANGLES(0, RAD(MRANDOM(0, 360)), 0) * CF(0, 0, MRANDOM(1, 20))
 		spawnWackyEffect(shadow.effectsFolder, {
 			effectType = "Sphere",
@@ -1207,6 +1311,8 @@ local function playIntro(rig: RigBundle, shadow: ShadowBundle): ()
 		end
 	end
 
+	releaseIntroLock(activeRig)
+	disableJump = false
 	rootedActive = false
 	attackActive = false
 	currentPoseName = "Idle"
@@ -1221,7 +1327,11 @@ local function stepJoints(rig: RigBundle, dt: number): ()
 	local targetRHip = baseRightHipC0
 	local targetLHip = baseLeftHipC0
 
-	if currentPoseName == "Punch" then
+	if currentPoseName == "Intro" then
+		targetRSh = CF(1, 0.5, 0) * ANGLES(RAD(35), RAD(20), RAD(35))
+		targetLSh = CF(-1, 0.5, 0) * ANGLES(RAD(35), RAD(-20), RAD(-35))
+		targetNeck = NECKC0 * ANGLES(RAD(15), RAD(0), RAD(0))
+	elseif currentPoseName == "Punch" then
 		targetRSh = CF(1, 0.5, -0.45) * ANGLES(RAD(90), RAD(0), RAD(10))
 		targetLSh = CF(-1, 0.5, 0.25) * ANGLES(RAD(-35), RAD(-40), RAD(-15))
 		targetNeck = NECKC0 * ANGLES(RAD(-5), RAD(-15), RAD(0))
@@ -1275,7 +1385,7 @@ local function runPunch(): ()
 	end
 	attackActive = true
 	currentPoseName = "Punch"
-	moveSpeed = 12
+	setMoveSpeed(12)
 	playSound(588693579, shadow.rightArm, 6, MRANDOM(8, 12) / 10)
 
 	local punchGhostPos: Vector3? = shadow.rootPart.Position
@@ -1318,7 +1428,7 @@ local function runPunch(): ()
 		end
 	end
 
-	moveSpeed = 16
+	setMoveSpeed(CONFIG.DefaultWalkSpeed)
 	currentPoseName = "Idle"
 	attackActive = false
 end
@@ -1500,7 +1610,7 @@ local function runUppercut(): ()
 	activeFollowUpMove = "Uppercut"
 	currentPoseName = "Uppercut"
 	uppercutFollowUpRequested = false
-	moveSpeed = 12
+	setMoveSpeed(12)
 	syncHudVisualStates()
 	playSound(588693579, shadow.rightArm, 6, MRANDOM(8, 12) / 10)
 
@@ -1518,6 +1628,7 @@ local function runUppercut(): ()
 			ap.Attachment0 = att
 			ap.Position = torso.Position + VT(0, 25, 0)
 			ap.MaxForce = 250000
+			ap.MaxVelocity = 140
 			ap.Responsiveness = 20
 			ap.Parent = torso
 			torso.AssemblyAngularVelocity = VT(MRANDOM(-20, 20), MRANDOM(-20, 20), MRANDOM(-20, 20))
@@ -1549,6 +1660,11 @@ local function runUppercut(): ()
 					root.CFrame = CF(slamPos)
 					applyDamage(hum, rollDamage(CONFIG.UppercutSlamDamage))
 					root.AssemblyLinearVelocity = VT(0, CONFIG.UppercutSlamVelocityY, 0)
+					task.delay(0.45, function()
+						if hum.Parent ~= nil and hum.Health > 0 then
+							hum.PlatformStand = false
+						end
+					end)
 				end
 			end
 		end
@@ -1564,7 +1680,7 @@ local function runUppercut(): ()
 		end
 	end
 
-	moveSpeed = 16
+	setMoveSpeed(CONFIG.DefaultWalkSpeed)
 	uppercutFollowUpRequested = false
 	replayActive = false
 	activeFollowUpMove = nil
@@ -1796,11 +1912,11 @@ local function bindCharacter(newChar: Model): ()
 	bgm.PlaybackSpeed = 1
 	bgm.Volume = 1.5
 	bgm.Parent = rig.character
-	table.insert(rigCleanupEntries, registerCleanup(function()
+	registerRigCleanup(function()
 		if bgm.Parent ~= nil then
 			bgm:Destroy()
 		end
-	end))
+	end)
 
 	local customAsset = ensureExecutorSoundtrack()
 	if customAsset and #customAsset > 0 then
@@ -1820,8 +1936,20 @@ local function bindCharacter(newChar: Model): ()
 	end))
 
 	table.insert(rigConnections, rig.humanoid:GetPropertyChangedSignal("Jump"):Connect(function()
-		if disableJump and rig.humanoid.Jump then
+		if (disableJump or introLockActive) and rig.humanoid.Jump then
 			rig.humanoid.Jump = false
+		end
+	end))
+
+	table.insert(rigConnections, rig.humanoid.StateChanged:Connect(function(_oldState: Enum.HumanoidStateType, newState: Enum.HumanoidStateType)
+		if (disableJump or introLockActive) and newState == Enum.HumanoidStateType.Jumping then
+			rig.humanoid:ChangeState(Enum.HumanoidStateType.Physics)
+		end
+	end))
+
+	table.insert(rigConnections, rig.rootPart:GetPropertyChangedSignal("Anchored"):Connect(function()
+		if introLockActive and not rig.rootPart.Anchored then
+			enforceIntroLock(rig)
 		end
 	end))
 end
@@ -1865,6 +1993,9 @@ trackConn(UserInputService.InputBegan:Connect(function(input: InputObject, gameP
 		end
 		local actionName = keyActions[input.KeyCode]
 		if actionName then
+			if (actionName == "ThrowFollowUp" or actionName == "UppercutFollowUp") and not replayActive then
+				return
+			end
 			fireAction(actionName)
 		end
 	end
@@ -1882,12 +2013,14 @@ trackConn(RunService.PreRender:Connect(function(dt: number)
 
 	stepJoints(rig, dt)
 
-	if rootedActive then
+	if introLockActive then
+		enforceIntroLock(rig)
+	elseif rootedActive then
 		disableJump = true
 		rig.humanoid.WalkSpeed = 0
 	else
 		disableJump = false
-		rig.humanoid.WalkSpeed = moveSpeed
+		rig.humanoid.WalkSpeed = math.clamp(moveSpeed, 0, CONFIG.MaxWalkSpeed)
 	end
 
 	local camera = workspace.CurrentCamera
