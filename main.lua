@@ -1948,13 +1948,22 @@ if EQUIPPED == false then
 	print("Failures:", WACKYEFFECT_STATS.EffectFailures)
 	print("Last error:", WACKYEFFECT_STATS.LastError)
 end
+-- Disable default character animations once.
+if ANIMATE and ANIMATE:IsA("LocalScript") then
+    ANIMATE.Parent = nil
+end
+
+-- Supposedly stop any tracks that is already playing.
+if Humanoid and Humanoid:IsA("Humanoid") then
+    for _, track in next, Humanoid:GetPlayingAnimationTracks() do
+        track:Stop()
+    end
+end
+
+while true do
 while true do
 	Swait()
 	script.Parent = WEAPONGUI
-	ANIMATE.Parent = nil
-	for _, v in next, Humanoid:GetPlayingAnimationTracks() do
-		v:Stop()
-	end
 	local TORSOVELOCITY = (RootPart.Velocity * VT(1, 0, 1)).magnitude
 	local TORSOVERTICALVELOCITY = RootPart.Velocity.y
 	local HITFLOOR = Raycast(RootPart.Position, CF(RootPart.Position, RootPart.Position + VT(0, -1, 0)).lookVector, 4, Character)
