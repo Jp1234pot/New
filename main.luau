@@ -1,6 +1,8 @@
 --!strict
 
 local Players = game:GetService("Players")
+local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
 
@@ -9,82 +11,709 @@ if not LocalPlayer then
 	return
 end
 
-local function waitForCharacter(player: Player): Model
-	local char = player.Character or player.CharacterAdded:Wait()
-	char:WaitForChild("Humanoid")
-	char:WaitForChild("HumanoidRootPart")
-	char:WaitForChild("Torso")
-	char:WaitForChild("Head")
-	char:WaitForChild("Right Arm")
-	char:WaitForChild("Left Arm")
-	char:WaitForChild("Right Leg")
-	char:WaitForChild("Left Leg")
-	return char
+type NotificationConfig = {
+	Title: string,
+	Text: string,
+	Icon: string?,
+	Duration: number?,
+}
+
+type NotificationPayload = {
+	Title: string,
+	Text: string,
+	Icon: string?,
+	Duration: number,
+}
+
+type DamageRange = {
+	Min: number,
+	Max: number,
+}
+
+local function sendCoreNotification(cfg: NotificationConfig): ()
+	local payload: NotificationPayload = {
+		Title = cfg.Title,
+		Text = cfg.Text,
+		Icon = cfg.Icon,
+		Duration = cfg.Duration or 15,
+	}
+
+	task.spawn(function()
+		for _ = 1, 20 do
+			local ok = pcall(function()
+				StarterGui:SetCore("SendNotification", payload)
+			end)
+			if ok then
+				return
+			end
+			RunService.Heartbeat:Wait()
+		end
+	end)
 end
 
-local Character = waitForCharacter(LocalPlayer)
-local Humanoid = Character:FindFirstChildOfClass("Humanoid") :: Humanoid
-local RootPart = Character:FindFirstChild("HumanoidRootPart") :: BasePart
-local Torso = Character:FindFirstChild("Torso") :: BasePart
-local Head = Character:FindFirstChild("Head") :: BasePart
-local RightArm = Character:FindFirstChild("Right Arm") :: BasePart
-local LeftArm = Character:FindFirstChild("Left Arm") :: BasePart
-local RightLeg = Character:FindFirstChild("Right Leg") :: BasePart
-local LeftLeg = Character:FindFirstChild("Left Leg") :: BasePart
-local Mouse = LocalPlayer:GetMouse()
-local PlayerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui") :: PlayerGui
+sendCoreNotification({
+	Title = "gOb scripts",
+	Text = "This Convert Is by gOb..",
+	Icon = "rbxthumb://type=Asset&id=126389658690593&w=150&h=150",
+	Duration = 15,
+})
 
-local RootJoint = RootPart:FindFirstChild("RootJoint") :: Motor6D
-local Neck = Torso:FindFirstChild("Neck") :: Motor6D
-local RightShoulder = Torso:FindFirstChild("Right Shoulder") :: Motor6D
-local LeftShoulder = Torso:FindFirstChild("Left Shoulder") :: Motor6D
-local RightHip = Torso:FindFirstChild("Right Hip") :: Motor6D
-local LeftHip = Torso:FindFirstChild("Left Hip") :: Motor6D
+task.delay(0.35, function()
+	sendCoreNotification({
+		Title = "Jp1234pot on GitHub",
+		Text = "and re-modernized by ME!",
+		Icon = nil,
+		Duration = 10,
+	})
+end)
 
-type CleanupFn = () -> ()
-local CleanupTasks: { CleanupFn } = {}
-local ActiveConnections: { RBXScriptConnection } = {}
-local ActiveThreads: { thread } = {}
-local ActiveEffectsCount = 0
-local MAX_CONCURRENT_EFFECTS = 48
+local playerGuiInstance = LocalPlayer:WaitForChild("PlayerGui", 10)
+if not playerGuiInstance or not playerGuiInstance:IsA("PlayerGui") then
+	return
+end
+local playerGui: PlayerGui = playerGuiInstance
+
+local CONFIG = {
+	GuiName = "RecreatedCombatHUD",
+	ShiftLockCameraOffset = Vector3.new(1.65, 0, 0),
+	ActionDebounce = 0.18,
+	ShiftLockResponsiveness = 25,
+	ShiftLockMaxTorque = 100000,
+	MaxConcurrentEffects = 48,
+	AfterimageStepDistance = 4.5,
+	AfterimageMinInterval = 0.08,
+	AfterimageLifetime = 0.28,
+	CombatAimLockRadius = 90,
+	PunchRadius = 15,
+	PunchDamage = { Min = 15, Max = 25 } :: DamageRange,
+	PunchKnockbackSpeed = 110,
+	ThrowRockRadius = 22,
+	ThrowRockDamage = { Min = 10, Max = 15 } :: DamageRange,
+	ThrowRockKnockbackSpeed = 70,
+	UppercutRadius = 15,
+	UppercutLiftDamage = { Min = 12, Max = 22 } :: DamageRange,
+	UppercutSlamDamage = { Min = 12, Max = 18 } :: DamageRange,
+	UppercutSlamVelocityY = -65,
+	RoarRadius = 30,
+	RoarDamage = { Min = 25, Max = 50 } :: DamageRange,
+	RoarKnockbackSpeed = 150,
+	SoundtrackFile = "Internal.mp3",
+	SoundtrackUrl = "https://github.com/gObl00x/Soundtracks/raw/refs/heads/main/Internal.mp3",
+	PlaySong = true,
+	RoarSoundId = 528589078,
+}
+
+type ActionPayload = {
+	Action: string,
+	Enabled: boolean?,
+}
+
+type CleanupEntry = {
+	fn: () -> (),
+	active: boolean,
+}
+
+local cleanupEntries: { CleanupEntry } = {}
+local connections: { RBXScriptConnection } = {}
+local threads: { thread } = {}
+
+local function registerCleanup(fn: () -> ()): CleanupEntry
+	local entry: CleanupEntry = {
+		fn = fn,
+		active = true,
+	}
+	table.insert(cleanupEntries, entry)
+	return entry
+end
+
+local function releaseCleanup(entry: CleanupEntry, runNow: boolean): ()
+	if not entry.active then
+		return
+	end
+	entry.active = false
+	if runNow then
+		pcall(entry.fn)
+	end
+end
+
+local function flushCleanupEntries(list: { CleanupEntry }): ()
+	for i = #list, 1, -1 do
+		local entry = list[i]
+		if entry.active then
+			entry.active = false
+			pcall(entry.fn)
+		end
+	end
+	table.clear(list)
+end
 
 local function trackConn(conn: RBXScriptConnection): RBXScriptConnection
-	table.insert(ActiveConnections, conn)
+	table.insert(connections, conn)
 	return conn
 end
 
 local function trackThread(co: thread): thread
-	table.insert(ActiveThreads, co)
+	table.insert(threads, co)
 	return co
 end
 
-local function cleanupAll(): ()
-	for i = #ActiveConnections, 1, -1 do
-		local c = ActiveConnections[i]
+local function teardownAll(): ()
+	for i = #connections, 1, -1 do
+		local c = connections[i]
 		if c.Connected then
 			c:Disconnect()
 		end
 	end
-	table.clear(ActiveConnections)
+	table.clear(connections)
 
-	for i = #ActiveThreads, 1, -1 do
-		local t = ActiveThreads[i]
+	for i = #threads, 1, -1 do
+		local t = threads[i]
 		if coroutine.status(t) ~= "dead" then
 			pcall(coroutine.close, t)
 		end
 	end
-	table.clear(ActiveThreads)
+	table.clear(threads)
 
-	for i = #CleanupTasks, 1, -1 do
-		pcall(CleanupTasks[i])
-	end
-	table.clear(CleanupTasks)
+	flushCleanupEntries(cleanupEntries)
 end
 
--- Executor-only asset & soundtrack helpers (isolated & guarded)
-local SOUNDTRACK_FILE = "Internal.mp3"
-local SOUNDTRACK_URL = "https://github.com/gObl00x/Soundtracks/raw/refs/heads/main/Internal.mp3"
-local PLAYSONG = true
+local previousGui = playerGui:FindFirstChild(CONFIG.GuiName)
+if previousGui then
+	previousGui:Destroy()
+end
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = CONFIG.GuiName
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.Parent = playerGui
+registerCleanup(function()
+	if screenGui.Parent ~= nil then
+		screenGui:Destroy()
+	end
+end)
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "HUD"
+mainFrame.Size = UDim2.fromScale(1, 1)
+mainFrame.BackgroundTransparency = 1
+mainFrame.Parent = screenGui
+
+local uiScale = Instance.new("UIScale")
+uiScale.Scale = 1
+uiScale.Parent = mainFrame
+
+local function updateScale(): ()
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local viewport = camera.ViewportSize
+	if viewport.X <= 0 then
+		return
+	end
+	uiScale.Scale = math.clamp(viewport.X / 932, 0.75, 1.25)
+end
+
+updateScale()
+trackConn(workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(updateScale))
+
+local cameraSizeConn: RBXScriptConnection? = nil
+local function bindCameraSize(): ()
+	if cameraSizeConn then
+		cameraSizeConn:Disconnect()
+		cameraSizeConn = nil
+	end
+	local camera = workspace.CurrentCamera
+	if camera then
+		cameraSizeConn = camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+	end
+	updateScale()
+end
+
+bindCameraSize()
+registerCleanup(function()
+	if cameraSizeConn then
+		cameraSizeConn:Disconnect()
+		cameraSizeConn = nil
+	end
+end)
+
+local actionEvent = Instance.new("BindableEvent")
+actionEvent.Name = "CombatUIAction"
+actionEvent.Parent = screenGui
+
+local lastActionTime: { [string]: number } = {}
+
+local function fireAction(actionName: string, enabled: boolean?): ()
+	local now = os.clock()
+	local previous = lastActionTime[actionName] or 0
+	if now - previous < CONFIG.ActionDebounce then
+		return
+	end
+	lastActionTime[actionName] = now
+
+	actionEvent:Fire({
+		Action = actionName,
+		Enabled = enabled,
+	} :: ActionPayload)
+end
+
+local function addCorner(parent: Instance, radius: UDim): UICorner
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = radius
+	corner.Parent = parent
+	return corner
+end
+
+local function addStroke(parent: Instance, color: Color3, thickness: number, transparency: number?): UIStroke
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = color
+	stroke.Thickness = thickness
+	stroke.Transparency = transparency or 0
+	stroke.Parent = parent
+	return stroke
+end
+
+local function addText(
+	parent: Instance,
+	text: string,
+	size: number,
+	position: UDim2,
+	dimensions: UDim2
+): TextLabel
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextColor3 = Color3.fromRGB(245, 245, 245)
+	label.TextSize = size
+	label.Font = Enum.Font.GothamBold
+	label.Position = position
+	label.Size = dimensions
+	label.TextScaled = false
+	label.Parent = parent
+	return label
+end
+
+type AbilityOptions = {
+	Name: string,
+	Key: string,
+	Position: UDim2,
+	Size: number,
+	Color: Color3?,
+}
+
+local abilityButtons: { [string]: TextButton } = {}
+local abilityStrokes: { [string]: UIStroke } = {}
+
+local function createAbilityButton(options: AbilityOptions): TextButton
+	local holder = Instance.new("Frame")
+	holder.Name = options.Name .. "Holder"
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = options.Position
+	holder.Size = UDim2.fromOffset(options.Size, options.Size)
+	holder.BackgroundTransparency = 1
+	holder.Parent = mainFrame
+
+	local button = Instance.new("TextButton")
+	button.Name = options.Name
+	button.Size = UDim2.fromScale(1, 1)
+	button.BackgroundColor3 = options.Color or Color3.fromRGB(25, 27, 32)
+	button.BackgroundTransparency = 0.12
+	button.Text = ""
+	button.AutoButtonColor = true
+	button.Parent = holder
+
+	addCorner(button, UDim.new(1, 0))
+	local stroke = addStroke(button, Color3.fromRGB(220, 220, 220), 1.5, 0.25)
+
+	local actionLabel = addText(
+		button,
+		options.Name,
+		13,
+		UDim2.fromScale(0.05, 0.28),
+		UDim2.fromScale(0.9, 0.35)
+	)
+	actionLabel.TextScaled = true
+
+	local keyLabel = addText(
+		button,
+		options.Key,
+		11,
+		UDim2.fromScale(0.25, 0.68),
+		UDim2.fromScale(0.5, 0.2)
+	)
+	keyLabel.TextColor3 = Color3.fromRGB(190, 190, 190)
+
+	trackConn(button.Activated:Connect(function()
+		fireAction(options.Name)
+	end))
+
+	abilityButtons[options.Name] = button
+	abilityStrokes[options.Name] = stroke
+	return button
+end
+
+createAbilityButton({
+	Name = "Throw",
+	Key = "C / E",
+	Position = UDim2.fromScale(0.805, 0.525),
+	Size = 88,
+})
+
+createAbilityButton({
+	Name = "Roar",
+	Key = "V",
+	Position = UDim2.fromScale(0.886, 0.510),
+	Size = 88,
+})
+
+createAbilityButton({
+	Name = "Primary",
+	Key = "G",
+	Position = UDim2.fromScale(0.812, 0.675),
+	Size = 82,
+	Color = Color3.fromRGB(40, 75, 48),
+})
+
+createAbilityButton({
+	Name = "Taunt",
+	Key = "Z",
+	Position = UDim2.fromScale(0.648, 0.800),
+	Size = 62,
+})
+
+createAbilityButton({
+	Name = "Uppercut",
+	Key = "X / R",
+	Position = UDim2.fromScale(0.711, 0.800),
+	Size = 94,
+})
+
+createAbilityButton({
+	Name = "CombatAim",
+	Key = "F",
+	Position = UDim2.fromScale(0.880, 0.665),
+	Size = 78,
+})
+
+local shiftLockEnabled = false
+local shiftLockSyncing = false
+local shiftLockButton = Instance.new("TextButton")
+shiftLockButton.Name = "ShiftLockButton"
+shiftLockButton.AnchorPoint = Vector2.new(0.5, 0.5)
+shiftLockButton.Position = UDim2.fromScale(0.773, 0.908)
+shiftLockButton.Size = UDim2.fromOffset(54, 54)
+shiftLockButton.BackgroundColor3 = Color3.fromRGB(25, 27, 32)
+shiftLockButton.BackgroundTransparency = 0.12
+shiftLockButton.Text = ""
+shiftLockButton.Parent = mainFrame
+
+addCorner(shiftLockButton, UDim.new(1, 0))
+local shiftLockStroke = addStroke(shiftLockButton, Color3.fromRGB(220, 220, 220), 1.5, 0.25)
+
+local lockBody = Instance.new("Frame")
+lockBody.Name = "LockBody"
+lockBody.AnchorPoint = Vector2.new(0.5, 0.5)
+lockBody.Position = UDim2.fromScale(0.5, 0.60)
+lockBody.Size = UDim2.fromOffset(17, 14)
+lockBody.BackgroundColor3 = Color3.fromRGB(235, 235, 235)
+lockBody.Parent = shiftLockButton
+addCorner(lockBody, UDim.new(0, 3))
+
+local lockShackle = Instance.new("Frame")
+lockShackle.Name = "LockShackle"
+lockShackle.AnchorPoint = Vector2.new(0.5, 0.5)
+lockShackle.Position = UDim2.fromScale(0.5, 0.34)
+lockShackle.Size = UDim2.fromOffset(11, 12)
+lockShackle.BackgroundTransparency = 1
+lockShackle.Parent = shiftLockButton
+
+local shackleStroke = Instance.new("UIStroke")
+shackleStroke.Color = Color3.fromRGB(235, 235, 235)
+shackleStroke.Thickness = 2
+shackleStroke.Parent = lockShackle
+addCorner(lockShackle, UDim.new(1, 0))
+
+local jumpDecoration = Instance.new("Frame")
+jumpDecoration.Name = "JumpDecoration"
+jumpDecoration.AnchorPoint = Vector2.new(0.5, 0.5)
+jumpDecoration.Position = UDim2.fromScale(0.875, 0.860)
+jumpDecoration.Size = UDim2.fromOffset(116, 116)
+jumpDecoration.BackgroundTransparency = 1
+jumpDecoration.Parent = mainFrame
+addCorner(jumpDecoration, UDim.new(1, 0))
+addStroke(jumpDecoration, Color3.fromRGB(225, 225, 225), 2, 0.35)
+
+type RigBundle = {
+	character: Model,
+	humanoid: Humanoid,
+	rootPart: BasePart,
+	torso: BasePart,
+	head: BasePart,
+	rightArm: BasePart,
+	leftArm: BasePart,
+	rightLeg: BasePart,
+	leftLeg: BasePart,
+	rootJoint: Motor6D,
+	neck: Motor6D,
+	rightShoulder: Motor6D,
+	leftShoulder: Motor6D,
+	rightHip: Motor6D,
+	leftHip: Motor6D,
+}
+
+type ShadowBundle = {
+	model: Model,
+	rootPart: BasePart,
+	torso: BasePart,
+	head: BasePart,
+	rightArm: BasePart,
+	leftArm: BasePart,
+	rightLeg: BasePart,
+	leftLeg: BasePart,
+	rootJoint: Motor6D,
+	neck: Motor6D,
+	rightShoulder: Motor6D,
+	leftShoulder: Motor6D,
+	rightHip: Motor6D,
+	leftHip: Motor6D,
+	effectsFolder: Folder,
+	ghostParts: { BasePart },
+}
+
+type EffectSpec = {
+	effectType: string,
+	cframe: CFrame,
+	size: Vector3,
+	moveDir: Vector3,
+	color: Color3,
+	rotSpeed: number,
+	maxTime: number,
+	startTrans: number,
+	endTrans: number,
+	scaleStep: Vector3,
+}
+
+local activeRig: RigBundle? = nil
+local activeShadow: ShadowBundle? = nil
+local rigConnections: { RBXScriptConnection } = {}
+local rigCleanupEntries: { CleanupEntry } = {}
+
+local originalAutoRotate: boolean? = nil
+local originalCameraOffset: Vector3? = nil
+local orientationAttachment: Attachment? = nil
+local orientationConstraint: AlignOrientation? = nil
+
+local attackActive = false
+local replayActive = false
+local activeFollowUpMove: "Throw" | "Uppercut" | nil = nil
+local rootedActive = false
+local disableJump = false
+local moveSpeed = 16
+local sineCounter = 0
+local auraAlpha = 1.32
+local activeEffectsCount = 0
+local combatAimLocked = false
+local throwFollowUpRequested = false
+local uppercutFollowUpRequested = false
+local currentPoseName = "Idle"
+local lastAfterimagePos: Vector3? = nil
+local lastAfterimageClock = 0
+
+local CF = CFrame.new
+local VT = Vector3.new
+local RAD = math.rad
+local C3 = Color3.new
+local ANGLES = CFrame.Angles
+local COS = math.cos
+local SIN = math.sin
+local MRANDOM = math.random
+local ROOTC0 = CF(0, 0, 0) * ANGLES(RAD(-90), RAD(0), RAD(180))
+local NECKC0 = CF(0, 1, 0) * ANGLES(RAD(-90), RAD(0), RAD(180))
+local SHADOW_SCALE = 2
+
+local baseRootC0 = ROOTC0
+local baseNeckC0 = NECKC0
+local baseRightShoulderC0 = CF(1, 0.5, 0) * ANGLES(RAD(0), RAD(90), RAD(0))
+local baseLeftShoulderC0 = CF(-1, 0.5, 0) * ANGLES(RAD(0), RAD(-90), RAD(0))
+local baseRightHipC0 = CF(1, -1, 0) * ANGLES(RAD(0), RAD(90), RAD(0))
+local baseLeftHipC0 = CF(-1, -1, 0) * ANGLES(RAD(0), RAD(-90), RAD(0))
+
+local function rollDamage(range: DamageRange): number
+	local low = math.max(0, math.min(range.Min, range.Max))
+	local high = math.max(low, math.max(range.Min, range.Max))
+	return MRANDOM(math.floor(low), math.floor(high))
+end
+
+local function syncHudVisualStates(): ()
+	local aimStroke = abilityStrokes["CombatAim"]
+	if aimStroke then
+		if combatAimLocked then
+			aimStroke.Color = Color3.fromRGB(255, 209, 220)
+			aimStroke.Transparency = 0
+		else
+			aimStroke.Color = Color3.fromRGB(220, 220, 220)
+			aimStroke.Transparency = 0.25
+		end
+	end
+
+	for _, moveName in ipairs({ "Throw", "Uppercut" }) do
+		local stroke = abilityStrokes[moveName]
+		if stroke then
+			if replayActive and activeFollowUpMove == moveName then
+				stroke.Color = Color3.fromRGB(150, 123, 182)
+				stroke.Transparency = 0
+			else
+				stroke.Color = Color3.fromRGB(220, 220, 220)
+				stroke.Transparency = 0.25
+			end
+		end
+	end
+end
+
+local function clearRigState(): ()
+	for _, c in ipairs(rigConnections) do
+		if c.Connected then
+			c:Disconnect()
+		end
+	end
+	table.clear(rigConnections)
+
+	flushCleanupEntries(rigCleanupEntries)
+
+	if orientationConstraint then
+		orientationConstraint:Destroy()
+		orientationConstraint = nil
+	end
+	if orientationAttachment then
+		orientationAttachment:Destroy()
+		orientationAttachment = nil
+	end
+
+	if activeRig then
+		if originalAutoRotate ~= nil then
+			activeRig.humanoid.AutoRotate = originalAutoRotate
+		end
+		if originalCameraOffset ~= nil then
+			activeRig.humanoid.CameraOffset = originalCameraOffset
+		end
+		if activeRig.humanoid.Parent ~= nil then
+			activeRig.humanoid.PlatformStand = false
+			activeRig.humanoid.WalkSpeed = moveSpeed
+		end
+		if activeRig.rootPart.Parent ~= nil then
+			activeRig.rootPart.Anchored = false
+		end
+	end
+
+	originalAutoRotate = nil
+	originalCameraOffset = nil
+	activeRig = nil
+	activeShadow = nil
+	activeEffectsCount = 0
+	attackActive = false
+	replayActive = false
+	activeFollowUpMove = nil
+	rootedActive = false
+	disableJump = false
+	throwFollowUpRequested = false
+	uppercutFollowUpRequested = false
+	currentPoseName = "Idle"
+	lastAfterimagePos = nil
+	lastAfterimageClock = 0
+	syncHudVisualStates()
+end
+
+local function disableShiftLock(notify: boolean?): ()
+	shiftLockEnabled = false
+	if not UserInputService.TouchEnabled then
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+	end
+
+	if orientationConstraint then
+		orientationConstraint:Destroy()
+		orientationConstraint = nil
+	end
+	if orientationAttachment then
+		orientationAttachment:Destroy()
+		orientationAttachment = nil
+	end
+
+	if activeRig then
+		if originalAutoRotate ~= nil then
+			activeRig.humanoid.AutoRotate = originalAutoRotate
+		end
+		if originalCameraOffset ~= nil then
+			activeRig.humanoid.CameraOffset = originalCameraOffset
+		end
+	end
+	originalAutoRotate = nil
+	originalCameraOffset = nil
+
+	shiftLockStroke.Color = Color3.fromRGB(220, 220, 220)
+	shiftLockStroke.Transparency = 0.25
+	if notify ~= false and not shiftLockSyncing then
+		fireAction("ShiftLock", false)
+	end
+end
+
+local function enableShiftLock(notify: boolean?): ()
+	local rig = activeRig
+	if not rig or rig.humanoid.Health <= 0 then
+		return
+	end
+
+	shiftLockEnabled = true
+	originalAutoRotate = rig.humanoid.AutoRotate
+	originalCameraOffset = rig.humanoid.CameraOffset
+
+	rig.humanoid.CameraOffset = (originalCameraOffset or Vector3.zero) + CONFIG.ShiftLockCameraOffset
+	rig.humanoid.AutoRotate = false
+
+	local att = Instance.new("Attachment")
+	att.Name = "CombatHUDShiftLockAttachment"
+	att.Parent = rig.rootPart
+
+	local align = Instance.new("AlignOrientation")
+	align.Name = "CombatHUDShiftLockOrientation"
+	align.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	align.Attachment0 = att
+	align.Responsiveness = CONFIG.ShiftLockResponsiveness
+	align.MaxTorque = CONFIG.ShiftLockMaxTorque
+	align.RigidityEnabled = false
+	align.Parent = rig.rootPart
+
+	orientationAttachment = att
+	orientationConstraint = align
+
+	if not UserInputService.TouchEnabled then
+		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+	end
+
+	shiftLockStroke.Color = Color3.fromRGB(90, 220, 130)
+	shiftLockStroke.Transparency = 0
+	if notify ~= false and not shiftLockSyncing then
+		fireAction("ShiftLock", true)
+	end
+end
+
+local function setShiftLockState(targetEnabled: boolean, notify: boolean?): ()
+	shiftLockSyncing = true
+	if targetEnabled then
+		enableShiftLock(notify)
+	else
+		disableShiftLock(notify)
+	end
+	shiftLockSyncing = false
+end
+
+local function toggleShiftLock(): ()
+	setShiftLockState(not shiftLockEnabled, true)
+end
+
+trackConn(shiftLockButton.Activated:Connect(toggleShiftLock))
 
 local function resolveCustomAsset(filePath: string): string?
 	local env = getfenv()
@@ -105,1265 +734,1204 @@ local function ensureExecutorSoundtrack(): string?
 	local httpFn = env.request or env.http_request
 
 	if type(isFileFn) == "function" and type(writeFileFn) == "function" then
-		local existsOk, exists = pcall(isFileFn, SOUNDTRACK_FILE)
+		local existsOk, exists = pcall(isFileFn, CONFIG.SoundtrackFile)
 		if not (existsOk and exists) then
-			local downloadedBody: string? = nil
+			local body: string? = nil
 			if type(httpFn) == "function" then
-				local reqOk, resp = pcall(httpFn, { Url = SOUNDTRACK_URL, Method = "GET" })
+				local reqOk, resp = pcall(httpFn, { Url = CONFIG.SoundtrackUrl, Method = "GET" })
 				if reqOk and type(resp) == "table" and type(resp.Body) == "string" then
-					downloadedBody = resp.Body
+					body = resp.Body
 				end
 			elseif type(game.HttpGet) == "function" then
-				local getOk, body = pcall(game.HttpGet, game, SOUNDTRACK_URL)
-				if getOk and type(body) == "string" then
-					downloadedBody = body
+				local getOk, raw = pcall(game.HttpGet, game, CONFIG.SoundtrackUrl)
+				if getOk and type(raw) == "string" then
+					body = raw
 				end
 			end
-			if downloadedBody and #downloadedBody > 0 then
-				pcall(writeFileFn, SOUNDTRACK_FILE, downloadedBody)
+			if body and #body > 0 then
+				pcall(writeFileFn, CONFIG.SoundtrackFile, body)
 			end
 		end
 	end
 
-	return resolveCustomAsset(SOUNDTRACK_FILE)
+	return resolveCustomAsset(CONFIG.SoundtrackFile)
 end
 
-local sick = Instance.new("Sound")
-sick.Name = "InternalWarBGM"
-sick.Looped = true
-sick.PlaybackSpeed = 1
-sick.Volume = 1.5
-sick.Parent = Character
-
-local customSoundId = ensureExecutorSoundtrack()
-if customSoundId then
-	sick.SoundId = customSoundId
-	sick.Playing = PLAYSONG
-end
-
-local IT = Instance.new
-local CF = CFrame.new
-local VT = Vector3.new
-local RAD = math.rad
-local C3 = Color3.new
-local UD2 = UDim2.new
-local BRICKC = BrickColor.new
-local ANGLES = CFrame.Angles
-local COS = math.cos
-local ACOS = math.acos
-local SIN = math.sin
-local MRANDOM = math.random
-
-local Animation_Speed = 3
-local Frame_Speed = 1 / 60
-local Speed = 16
-local ROOTC0 = CF(0, 0, 0) * ANGLES(RAD(-90), RAD(0), RAD(180))
-local NECKC0 = CF(0, 1, 0) * ANGLES(RAD(-90), RAD(0), RAD(180))
-local RIGHTSHOULDERC0 = CF(-0.5, 0, 0) * ANGLES(RAD(0), RAD(90), RAD(0))
-local LEFTSHOULDERC0 = CF(0.5, 0, 0) * ANGLES(RAD(0), RAD(-90), RAD(0))
-local DAMAGEMULTIPLIER = 1
-local ANIM = "Idle"
-local ATTACK = false
-local EQUIPPED = false
-local HOLD = false
-local Rooted = false
-local Disable_Jump = false
-local SINE = 0
-local KEYHOLD = false
-local CHANGE = 2 / Animation_Speed
-local VALUE1 = false
-local VALUE2 = false
-local REPLAY = false
-local UNANCHOR = true
-local ROAR = 528589078
-local E = 1.32
-
-local WEAPONGUI = IT("ScreenGui")
-WEAPONGUI.Name = "Weapon GUI"
-WEAPONGUI.Parent = PlayerGui
-table.insert(CleanupTasks, function()
-	WEAPONGUI:Destroy()
-end)
-
-local previousArchivable = Character.Archivable
-Character.Archivable = true
-local SHADOW = Character:Clone()
-Character.Archivable = previousArchivable
-
-SHADOW.Parent = nil
-SHADOW.Name = LocalPlayer.Name .. "'s War"
-table.insert(CleanupTasks, function()
-	SHADOW:Destroy()
-end)
-
-local RootPart2 = SHADOW:WaitForChild("HumanoidRootPart") :: BasePart
-local Torso2 = SHADOW:WaitForChild("Torso") :: BasePart
-local Head2 = SHADOW:WaitForChild("Head") :: BasePart
-local RightArm2 = SHADOW:WaitForChild("Right Arm") :: BasePart
-local LeftArm2 = SHADOW:WaitForChild("Left Arm") :: BasePart
-local RightLeg2 = SHADOW:WaitForChild("Right Leg") :: BasePart
-local LeftLeg2 = SHADOW:WaitForChild("Left Leg") :: BasePart
-local RootJoint2 = RootPart2:WaitForChild("RootJoint") :: Motor6D
-local Neck2 = Torso2:WaitForChild("Neck") :: Motor6D
-local RightShoulder2 = Torso2:WaitForChild("Right Shoulder") :: Motor6D
-local LeftShoulder2 = Torso2:WaitForChild("Left Shoulder") :: Motor6D
-local RightHip2 = Torso2:WaitForChild("Right Hip") :: Motor6D
-local LeftHip2 = Torso2:WaitForChild("Left Hip") :: Motor6D
-SHADOW.PrimaryPart = RootPart2
-
-local Effects = IT("Folder")
-Effects.Name = "Effects"
-Effects.Parent = Character
-table.insert(CleanupTasks, function()
-	Effects:Destroy()
-end)
-
-local ANIMATE = Character:FindFirstChild("Animate")
-
-local ArtificialHB = Instance.new("BindableEvent")
-ArtificialHB.Name = "ArtificialHB"
-ArtificialHB.Parent = script
-
-local frame = Frame_Speed
-local tf = 0
-local allowframeloss = false
-local tossremainder = false
-
-trackConn(RunService.Heartbeat:Connect(function(s: number)
-	tf += s
-	if tf >= frame then
-		if allowframeloss then
-			ArtificialHB:Fire()
-		else
-			local steps = math.min(math.floor(tf / frame), 4)
-			for _ = 1, steps do
-				ArtificialHB:Fire()
-			end
-		end
-		if tossremainder then
-			tf = 0
-		else
-			tf -= frame * math.floor(tf / frame)
-		end
-	end
-end))
-
-local function makeRayParams(ignoreList: { Instance }): RaycastParams
+local function castRay(origin: Vector3, direction: Vector3, distance: number, ignore: { Instance }): (BasePart?, Vector3)
+	local dir = direction.Magnitude > 1e-5 and direction.Unit or VT(0, -1, 0)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = ignoreList
+	params.FilterDescendantsInstances = ignore
 	params.IgnoreWater = true
-	return params
-end
 
-local function Raycast(POSITION: Vector3, DIRECTION: Vector3, RANGE: number, IGNOREDESCENDANTS: { Instance }?): (BasePart?, Vector3, Vector3)
-	local unitDir = DIRECTION.Magnitude > 1e-5 and DIRECTION.Unit or VT(0, -1, 0)
-	local params = makeRayParams(IGNOREDESCENDANTS or { Character, SHADOW, Effects })
-	local result = workspace:Raycast(POSITION, unitDir * RANGE, params)
-	if result then
-		return result.Instance, result.Position, result.Normal
+	local hit = workspace:Raycast(origin, dir * distance, params)
+	if hit then
+		return hit.Instance, hit.Position
 	end
-	return nil, POSITION + unitDir * RANGE, VT(0, 1, 0)
+	return nil, origin + dir * distance
 end
 
-local function Swait(NUMBER: number?): ()
-	local count = NUMBER or 1
-	if count <= 0 then
-		ArtificialHB.Event:Wait()
-		return
+local function queryTargetsInRadius(rig: RigBundle, origin: Vector3, radius: number): { Model }
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignoreList: { Instance } = { rig.character }
+	if activeShadow then
+		table.insert(ignoreList, activeShadow.model)
+		table.insert(ignoreList, activeShadow.effectsFolder)
 	end
-	for _ = 1, count do
-		ArtificialHB.Event:Wait()
-	end
-end
+	params.FilterDescendantsInstances = ignoreList
 
-local function CreateMesh(
-	MESH: string,
-	PARENT: Instance,
-	MESHTYPE: Enum.MeshType?,
-	MESHID: string,
-	TEXTUREID: string,
-	SCALE: Vector3,
-	OFFSET: Vector3?
-): DataModelMesh
-	local NEWMESH = IT(MESH) :: DataModelMesh
-	if NEWMESH:IsA("SpecialMesh") then
-		if MESHTYPE then
-			NEWMESH.MeshType = MESHTYPE
-		end
-		if MESHID ~= "nil" and MESHID ~= "" then
-			NEWMESH.MeshId = "http://www.roblox.com/asset/?id=" .. MESHID
-		end
-		if TEXTUREID ~= "nil" and TEXTUREID ~= "" then
-			NEWMESH.TextureId = "http://www.roblox.com/asset/?id=" .. TEXTUREID
-		end
-		NEWMESH.Offset = OFFSET or VT(0, 0, 0)
-		NEWMESH.Scale = SCALE
-	elseif NEWMESH:IsA("BlockMesh") then
-		NEWMESH.Scale = SCALE
-	end
-	NEWMESH.Parent = PARENT
-	return NEWMESH
-end
-
-local function CreatePart(
-	_FORMFACTOR: number,
-	PARENT: Instance,
-	MATERIAL: Enum.Material,
-	REFLECTANCE: number,
-	TRANSPARENCY: number,
-	BRICKCOLOR: string,
-	NAME: string,
-	SIZE: Vector3,
-	ANCHOR: boolean?
-): Part
-	local NEWPART = IT("Part")
-	NEWPART.Reflectance = REFLECTANCE
-	NEWPART.Transparency = TRANSPARENCY
-	NEWPART.CanCollide = false
-	NEWPART.CanTouch = false
-	NEWPART.CanQuery = false
-	NEWPART.Locked = true
-	NEWPART.Anchored = (ANCHOR ~= false)
-	NEWPART.BrickColor = BRICKC(tostring(BRICKCOLOR))
-	NEWPART.Name = NAME
-	NEWPART.Size = SIZE
-	NEWPART.Position = Torso.Position
-	NEWPART.Material = MATERIAL
-	NEWPART:BreakJoints()
-	NEWPART.Parent = PARENT
-	return NEWPART
-end
-
-local function QuaternionFromCFrame(cf: CFrame): (number, number, number, number)
-	local _, _, _, m00, m01, m02, m10, m11, m12, m20, m21, m22 = cf:GetComponents()
-	local trace = m00 + m11 + m22
-	if trace > 0 then
-		local s = math.sqrt(1 + trace)
-		local recip = 0.5 / s
-		return (m21 - m12) * recip, (m02 - m20) * recip, (m10 - m01) * recip, s * 0.5
-	end
-	local i = 0
-	if m00 < m11 then
-		i = 1
-	end
-	if m22 > (i == 0 and m00 or m11) then
-		i = 2
-	end
-	if i == 0 then
-		local s = math.sqrt(m00 - m11 - m22 + 1)
-		local recip = 0.5 / s
-		return 0.5 * s, (m10 + m01) * recip, (m20 + m02) * recip, (m21 - m12) * recip
-	elseif i == 1 then
-		local s = math.sqrt(m11 - m22 - m00 + 1)
-		local recip = 0.5 / s
-		return (m01 + m10) * recip, 0.5 * s, (m21 + m12) * recip, (m02 - m20) * recip
-	else
-		local s = math.sqrt(m22 - m00 - m11 + 1)
-		local recip = 0.5 / s
-		return (m02 + m20) * recip, (m12 + m21) * recip, 0.5 * s, (m10 - m01) * recip
-	end
-end
-
-local function QuaternionToCFrame(px: number, py: number, pz: number, x: number, y: number, z: number, w: number): CFrame
-	local xs, ys, zs = x + x, y + y, z + z
-	local wx, wy, wz = w * xs, w * ys, w * zs
-	local xx = x * xs
-	local xy = x * ys
-	local xz = x * zs
-	local yy = y * ys
-	local yz = y * zs
-	local zz = z * zs
-	return CF(px, py, pz, 1 - (yy + zz), xy - wz, xz + wy, xy + wz, 1 - (xx + zz), yz - wx, xz - wy, yz + wx, 1 - (xx + yy))
-end
-
-local function QuaternionSlerp(
-	a: { number },
-	b: { number },
-	t: number
-): (number, number, number, number)
-	local cosTheta = a[1] * b[1] + a[2] * b[2] + a[3] * b[3] + a[4] * b[4]
-	local startInterp = 0
-	local finishInterp = 0
-	if cosTheta >= 1.0E-4 then
-		if 1 - cosTheta > 1.0E-4 then
-			local theta = ACOS(math.clamp(cosTheta, -1, 1))
-			local invSinTheta = 1 / SIN(theta)
-			startInterp = SIN((1 - t) * theta) * invSinTheta
-			finishInterp = SIN(t * theta) * invSinTheta
-		else
-			startInterp = 1 - t
-			finishInterp = t
-		end
-	elseif 1 + cosTheta > 1.0E-4 then
-		local theta = ACOS(math.clamp(-cosTheta, -1, 1))
-		local invSinTheta = 1 / SIN(theta)
-		startInterp = SIN((t - 1) * theta) * invSinTheta
-		finishInterp = SIN(t * theta) * invSinTheta
-	else
-		startInterp = t - 1
-		finishInterp = t
-	end
-	return a[1] * startInterp + b[1] * finishInterp,
-		a[2] * startInterp + b[2] * finishInterp,
-		a[3] * startInterp + b[3] * finishInterp,
-		a[4] * startInterp + b[4] * finishInterp
-end
-
-local function Clerp(a: CFrame, b: CFrame, t: number): CFrame
-	local alpha = math.clamp(t, 0, 1)
-	local qa = { QuaternionFromCFrame(a) }
-	local qb = { QuaternionFromCFrame(b) }
-	local ax, ay, az = a.X, a.Y, a.Z
-	local bx, by, bz = b.X, b.Y, b.Z
-	local _t = 1 - alpha
-	return QuaternionToCFrame(_t * ax + alpha * bx, _t * ay + alpha * by, _t * az + alpha * bz, QuaternionSlerp(qa, qb, alpha))
-end
-
-local function CreateFrame(
-	PARENT: Instance,
-	TRANSPARENCY: number,
-	BORDERSIZEPIXEL: number,
-	POSITION: UDim2,
-	SIZE: UDim2,
-	COLOR: Color3,
-	BORDERCOLOR: Color3,
-	NAME: string
-): Frame
-	local frameObj = IT("Frame")
-	frameObj.BackgroundTransparency = TRANSPARENCY
-	frameObj.BorderSizePixel = BORDERSIZEPIXEL
-	frameObj.Position = POSITION
-	frameObj.Size = SIZE
-	frameObj.BackgroundColor3 = COLOR
-	frameObj.BorderColor3 = BORDERCOLOR
-	frameObj.Name = NAME
-	frameObj.Parent = PARENT
-	return frameObj
-end
-
-local function CreateLabel(
-	PARENT: Instance,
-	TEXT: string,
-	TEXTCOLOR: Color3,
-	TEXTFONTSIZE: number,
-	TEXTFONT: Enum.Font,
-	TRANSPARENCY: number,
-	BORDERSIZEPIXEL: number,
-	STROKETRANSPARENCY: number,
-	NAME: string
-): TextLabel
-	local label = IT("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = UD2(1, 0, 1, 0)
-	label.Position = UD2(0, 0, 0, 0)
-	label.TextColor3 = TEXTCOLOR
-	label.TextStrokeTransparency = STROKETRANSPARENCY
-	label.TextTransparency = TRANSPARENCY
-	label.TextSize = TEXTFONTSIZE
-	label.Font = TEXTFONT
-	label.BorderSizePixel = BORDERSIZEPIXEL
-	label.TextScaled = false
-	label.Text = TEXT
-	label.Name = NAME
-	label.Parent = PARENT
-	return label
-end
-
-local function CreateWeldOrSnapOrMotor(
-	TYPE: string,
-	PARENT: Instance,
-	PART0: BasePart,
-	PART1: BasePart,
-	C0: CFrame,
-	C1: CFrame
-): JointInstance
-	local NEWWELD = IT(TYPE) :: JointInstance
-	NEWWELD.Part0 = PART0
-	NEWWELD.Part1 = PART1
-	NEWWELD.C0 = C0
-	NEWWELD.C1 = C1
-	NEWWELD.Parent = PARENT
-	return NEWWELD
-end
-
-local function CreateSound(ID: number, PARENT: Instance, VOLUME: number, PITCH: number, DOESLOOP: boolean): Sound
-	local NEWSOUND = Instance.new("Sound")
-	NEWSOUND.EmitterSize = VOLUME * 5
-	NEWSOUND.Volume = VOLUME
-	NEWSOUND.PlaybackSpeed = PITCH
-	NEWSOUND.SoundId = "http://www.roblox.com/asset/?id=" .. tostring(ID)
-	NEWSOUND.Looped = DOESLOOP
-	NEWSOUND.Parent = PARENT
-	NEWSOUND:Play()
-
-	if not DOESLOOP then
-		trackThread(task.spawn(function()
-			local elapsed = 0
-			while NEWSOUND.Parent ~= nil and NEWSOUND.Playing and elapsed < 20 do
-				task.wait(0.25)
-				elapsed += 0.25
+	local parts = workspace:GetPartBoundsInRadius(origin, radius, params)
+	local seen: { [Model]: boolean } = {}
+	local out: { Model } = {}
+	for _, part in ipairs(parts) do
+		local model = part:FindFirstAncestorOfClass("Model")
+		if model and model ~= rig.character and not seen[model] then
+			if activeShadow and model == activeShadow.model then
+				continue
 			end
-			if NEWSOUND.Parent ~= nil then
-				NEWSOUND:Destroy()
-			end
-		end))
-	end
-	return NEWSOUND
-end
-
-type EffectSpec = {
-	EffectType: string?,
-	Size: Vector3?,
-	Size2: Vector3?,
-	Transparency: number?,
-	Transparency2: number?,
-	CFrame: CFrame?,
-	MoveToPos: Vector3?,
-	RotationX: number?,
-	RotationY: number?,
-	RotationZ: number?,
-	Material: Enum.Material?,
-	Color: Color3?,
-	Time: number?,
-	SoundID: number?,
-	SoundPitch: number?,
-	SoundVolume: number?,
-}
-
-local function WACKYEFFECT(Table: EffectSpec): ()
-	if ActiveEffectsCount >= MAX_CONCURRENT_EFFECTS then
-		return
-	end
-	ActiveEffectsCount += 1
-
-	local TYPE = Table.EffectType or "Sphere"
-	local SIZE = Table.Size or VT(1, 1, 1)
-	local ENDSIZE = Table.Size2 or VT(0, 0, 0)
-	local TRANSPARENCY = Table.Transparency or 0
-	local ENDTRANSPARENCY = Table.Transparency2 or 1
-	local CFRAME = Table.CFrame or Torso.CFrame
-	local MOVEDIRECTION = Table.MoveToPos
-	local ROTATION1 = Table.RotationX or 0
-	local ROTATION2 = Table.RotationY or 0
-	local ROTATION3 = Table.RotationZ or 0
-	local MATERIAL = Table.Material or Enum.Material.Neon
-	local COLOR = Table.Color or C3(1, 1, 1)
-	local TIME = math.max(Table.Time or 30, 1)
-	local SOUNDID = Table.SoundID
-	local SOUNDPITCH = Table.SoundPitch
-	local SOUNDVOLUME = Table.SoundVolume
-
-	trackThread(task.spawn(function()
-		local EFFECT = CreatePart(3, Effects, MATERIAL, 0, TRANSPARENCY, "Pearl", "Effect", VT(1, 1, 1), true)
-		EFFECT.Color = COLOR
-		local SOUND: Sound? = nil
-		if SOUNDID and SOUNDPITCH and SOUNDVOLUME then
-			SOUND = CreateSound(SOUNDID, EFFECT, SOUNDVOLUME, SOUNDPITCH, false)
-		end
-
-		local MSH: DataModelMesh? = nil
-		if TYPE == "Sphere" then
-			MSH = CreateMesh("SpecialMesh", EFFECT, Enum.MeshType.Sphere, "", "", SIZE, VT(0, 0, 0))
-		elseif TYPE == "Block" or TYPE == "Box" then
-			MSH = CreateMesh("BlockMesh", EFFECT, nil, "", "", SIZE, nil)
-		elseif TYPE == "Wave" then
-			MSH = CreateMesh("SpecialMesh", EFFECT, Enum.MeshType.FileMesh, "20329976", "", SIZE, VT(0, 0, -SIZE.X / 8))
-		elseif TYPE == "Ring" then
-			MSH = CreateMesh("SpecialMesh", EFFECT, Enum.MeshType.FileMesh, "559831844", "", VT(SIZE.X, SIZE.X, 0.1), VT(0, 0, 0))
-		elseif TYPE == "Slash" then
-			MSH = CreateMesh("SpecialMesh", EFFECT, Enum.MeshType.FileMesh, "662586858", "", VT(SIZE.X / 10, 0, SIZE.X / 10), VT(0, 0, 0))
-		elseif TYPE == "Round Slash" then
-			MSH = CreateMesh("SpecialMesh", EFFECT, Enum.MeshType.FileMesh, "662585058", "", VT(SIZE.X / 10, 0, SIZE.X / 10), VT(0, 0, 0))
-		elseif TYPE == "Swirl" then
-			MSH = CreateMesh("SpecialMesh", EFFECT, Enum.MeshType.FileMesh, "1051557", "", SIZE, VT(0, 0, 0))
-		elseif TYPE == "Skull" then
-			MSH = CreateMesh("SpecialMesh", EFFECT, Enum.MeshType.FileMesh, "4770583", "", SIZE, VT(0, 0, 0))
-		elseif TYPE == "Crystal" then
-			MSH = CreateMesh("SpecialMesh", EFFECT, Enum.MeshType.FileMesh, "9756362", "", SIZE, VT(0, 0, 0))
-		end
-
-		local MOVESPEED = 0
-		if MOVEDIRECTION then
-			MOVESPEED = (CFRAME.Position - MOVEDIRECTION).Magnitude / TIME
-		end
-		local GROWTH = SIZE - ENDSIZE
-		local TRANS = TRANSPARENCY - ENDTRANSPARENCY
-
-		if TYPE == "Block" then
-			EFFECT.CFrame = CFRAME * ANGLES(RAD(MRANDOM(0, 360)), RAD(MRANDOM(0, 360)), RAD(MRANDOM(0, 360)))
-		else
-			EFFECT.CFrame = CFRAME
-		end
-
-		for _ = 1, TIME do
-			if EFFECT.Parent == nil then
-				break
-			end
-			Swait()
-			if MSH and (MSH:IsA("SpecialMesh") or MSH:IsA("BlockMesh")) then
-				MSH.Scale = MSH.Scale - GROWTH / TIME
-				if TYPE == "Wave" and MSH:IsA("SpecialMesh") then
-					MSH.Offset = VT(0, 0, -MSH.Scale.X / 8)
-				end
-			end
-			EFFECT.Transparency = math.clamp(EFFECT.Transparency - TRANS / TIME, 0, 1)
-			if TYPE == "Block" then
-				EFFECT.CFrame = CFRAME * ANGLES(RAD(MRANDOM(0, 360)), RAD(MRANDOM(0, 360)), RAD(MRANDOM(0, 360)))
-			else
-				EFFECT.CFrame = EFFECT.CFrame * ANGLES(RAD(ROTATION1), RAD(ROTATION2), RAD(ROTATION3))
-			end
-			if MOVEDIRECTION then
-				local ORI = EFFECT.Orientation
-				EFFECT.CFrame = CF(EFFECT.Position, MOVEDIRECTION) * CF(0, 0, -MOVESPEED)
-				EFFECT.Orientation = ORI
+			local hum = model:FindFirstChildOfClass("Humanoid")
+			if hum and hum.Health > 0 then
+				seen[model] = true
+				table.insert(out, model)
 			end
 		end
-
-		if SOUND and SOUND.Parent ~= nil then
-			local waitSteps = 0
-			while SOUND.Playing and waitSteps < 40 do
-				Swait(2)
-				waitSteps += 1
-			end
-		end
-
-		if EFFECT.Parent ~= nil then
-			EFFECT:Destroy()
-		end
-		ActiveEffectsCount = math.max(ActiveEffectsCount - 1, 0)
-	end))
+	end
+	return out
 end
 
-local function GetRoot(MODEL: Model, ROOT: boolean): BasePart?
-	if ROOT then
-		local hrp = MODEL:FindFirstChild("HumanoidRootPart")
+local function getTargetRoot(model: Model, preferRootPart: boolean): BasePart?
+	if preferRootPart then
+		local hrp = model:FindFirstChild("HumanoidRootPart")
 		if hrp and hrp:IsA("BasePart") then
 			return hrp
 		end
 	end
-	local torso = MODEL:FindFirstChild("Torso") or MODEL:FindFirstChild("UpperTorso")
+	local torso = model:FindFirstChild("Torso") or model:FindFirstChild("UpperTorso")
 	if torso and torso:IsA("BasePart") then
 		return torso
 	end
 	return nil
 end
 
-local function queryTargetModelsInRadius(origin: Vector3, radius: number): { Model }
-	local params = OverlapParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { Character, SHADOW, Effects }
-
-	local parts = workspace:GetPartBoundsInRadius(origin, radius, params)
-	local seenModels: { [Model]: boolean } = {}
-	local result: { Model } = {}
-
-	for _, part in ipairs(parts) do
-		local model = part:FindFirstAncestorOfClass("Model")
-		if model and model ~= Character and model ~= SHADOW and not seenModels[model] then
-			if model:FindFirstChildOfClass("Humanoid") then
-				seenModels[model] = true
-				table.insert(result, model)
+local function getAimWorldPosition(rig: RigBundle): Vector3
+	if combatAimLocked then
+		local candidates = queryTargetsInRadius(rig, rig.rootPart.Position, CONFIG.CombatAimLockRadius)
+		local bestPos: Vector3? = nil
+		local bestDist = math.huge
+		for _, model in ipairs(candidates) do
+			local targetPart = getTargetRoot(model, false) or getTargetRoot(model, true)
+			if targetPart then
+				local dist = (targetPart.Position - rig.rootPart.Position).Magnitude
+				if dist < bestDist then
+					bestDist = dist
+					bestPos = targetPart.Position
+				end
 			end
 		end
-	end
-	return result
-end
-
-local function FacialShadow(): () -> ()
-	local SHADOWS: { Part } = {}
-	local headMesh = Head:FindFirstChildOfClass("SpecialMesh")
-	for i = 1, 16 do
-		local FACE = CreatePart(3, Effects, Enum.Material.Fabric, 0, 0 + (i - 1) / 16.2, "Dark stone grey", "FaceGradient", VT(1.01, 0.65, 1.01), false)
-		FACE.Color = C3(0, 0, 0)
-		if headMesh then
-			headMesh:Clone().Parent = FACE
-		end
-		CreateWeldOrSnapOrMotor("Weld", Head, Head, FACE, CF(0, 0.45 - (i - 1) / 25, 0), CF(0, 0, 0))
-		table.insert(SHADOWS, FACE)
-	end
-	return function(): ()
-		for i = 1, #SHADOWS do
-			local s = SHADOWS[i]
-			if s.Parent ~= nil then
-				s:Destroy()
-			end
+		if bestPos then
+			return bestPos
 		end
 	end
+
+	local camera = workspace.CurrentCamera
+	if camera then
+		local vp = camera.ViewportSize
+		local ray = camera:ViewportPointToRay(vp.X * 0.5, vp.Y * 0.5, 0)
+		local ignoreList: { Instance } = { rig.character }
+		if activeShadow then
+			table.insert(ignoreList, activeShadow.model)
+			table.insert(ignoreList, activeShadow.effectsFolder)
+		end
+		local _, hitPos = castRay(ray.Origin, ray.Direction, 500, ignoreList)
+		return hitPos
+	end
+	return rig.rootPart.Position + rig.rootPart.CFrame.LookVector * 60
 end
 
-local function CreateFlyingDebree(FLOOR: BasePart?, POSITION: CFrame, AMOUNT: number, BLOCKSIZE: Vector3, SWAIT: number, STRENGTH: number): ()
-	if not FLOOR then
+local function applyDamage(hum: Humanoid, baseDamage: number): ()
+	if hum.Health ~= hum.Health or baseDamage ~= baseDamage then
 		return
 	end
-	for _ = 1, AMOUNT do
-		local DEBREE = CreatePart(3, Effects, FLOOR.Material, FLOOR.Reflectance, FLOOR.Transparency, "Peal", "Debree", BLOCKSIZE, false)
-		DEBREE.Color = FLOOR.Color
-		DEBREE.CFrame = POSITION * ANGLES(RAD(MRANDOM(-360, 360)), RAD(MRANDOM(-360, 360)), RAD(MRANDOM(-360, 360)))
-		DEBREE.AssemblyLinearVelocity = VT(MRANDOM(-STRENGTH, STRENGTH), MRANDOM(-STRENGTH, STRENGTH), MRANDOM(-STRENGTH, STRENGTH))
-		trackThread(task.spawn(function()
-			Swait(10)
-			if DEBREE.Parent ~= nil then
-				DEBREE.Parent = workspace
-				DEBREE.CanCollide = true
-				Debris:AddItem(DEBREE, SWAIT)
-			end
-		end))
-	end
-end
-
-local SIZE = 2
-RootPart2.Size = RootPart.Size * SIZE
-Torso2.Size = Torso.Size * SIZE
-RightArm2.Size = RightArm.Size * SIZE
-RightLeg2.Size = RightLeg.Size * SIZE
-LeftArm2.Size = LeftArm.Size * SIZE
-LeftLeg2.Size = LeftLeg.Size * SIZE
-RootJoint2.C0 = ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(0), RAD(0), RAD(0))
-RootJoint2.C1 = ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(0), RAD(0), RAD(0))
-Neck2.C0 = NECKC0 * CF(0, 0, 0 + (1 * SIZE - 1)) * ANGLES(RAD(0), RAD(0), RAD(0))
-Neck2.C1 = CF(0, -0.5 * SIZE, 0) * ANGLES(RAD(-90), RAD(0), RAD(180))
-RightShoulder2.C1 = CF(0, 0.5 * SIZE, -0.35 * SIZE)
-LeftShoulder2.C1 = CF(0, 0.5 * SIZE, -0.35 * SIZE)
-RightHip2.C0 = CF(1 * SIZE, -1 * SIZE, 0) * ANGLES(RAD(0), RAD(90), RAD(0))
-LeftHip2.C0 = CF(-1 * SIZE, -1 * SIZE, 0) * ANGLES(RAD(0), RAD(-90), RAD(0))
-RightHip2.C1 = CF(0.5 * SIZE, 1 * SIZE, 0) * ANGLES(RAD(0), RAD(90), RAD(0))
-LeftHip2.C1 = CF(-0.5 * SIZE, 1 * SIZE, 0) * ANGLES(RAD(0), RAD(-90), RAD(0))
-Head2.Size = VT(1, 1, 1) * SIZE
-RootJoint2.Parent = RootPart
-Neck2.Parent = Torso
-RightShoulder2.Parent = Torso
-LeftShoulder2.Parent = Torso
-RightHip2.Parent = Torso
-LeftHip2.Parent = Torso
-
-local SKILLTEXTCOLOR = C3(1, 1, 1)
-local SKILLFONT = Enum.Font.Fantasy
-local SKILLTEXTSIZE = 6
-local ATTACKS = { "Z-Tremor Punch", "E-Meteor Impact", "R-Uppercut" }
-for i = 1, #ATTACKS do
-	local SKILLFRAME = CreateFrame(WEAPONGUI, 1, 2, UD2(0.05, 0, 0.9 - 0.04 * i, 0), UD2(0.26, 0, 0.07, 0), C3(0, 0, 0), C3(0, 0, 0), "Skill Frame")
-	local SKILLTEXT = CreateLabel(SKILLFRAME, "[" .. ATTACKS[i] .. "]", SKILLTEXTCOLOR, SKILLTEXTSIZE, SKILLFONT, 0, 2, 0, "Skill text")
-	SKILLTEXT.TextXAlignment = Enum.TextXAlignment.Left
-end
-
-local function ApplyDamage(HUM: Humanoid, Damage: number): ()
-	if HUM.Health ~= HUM.Health or Damage ~= Damage then
-		return
-	end
-	local dmg = Damage * DAMAGEMULTIPLIER
-	if HUM.Health < 2000 then
-		if HUM.Health - dmg > 0 then
-			HUM.Health -= dmg
-		else
-			local parentModel = HUM.Parent
-			if parentModel then
-				parentModel:BreakJoints()
-			end
-		end
+	local dmg = math.max(baseDamage, 0)
+	if hum.Health - dmg > 0 then
+		hum.Health -= dmg
 	else
-		local parentModel = HUM.Parent
+		local parentModel = hum.Parent
 		if parentModel then
 			parentModel:BreakJoints()
 		end
 	end
 end
 
-local function ApplyAoE(POSITION: Vector3, RANGE: number, MINDMG: number, MAXDMG: number, FLING: number, INSTAKILL: boolean): ()
-	local targets = queryTargetModelsInRadius(POSITION, RANGE)
-	for _, CHILD in ipairs(targets) do
-		local HUM = CHILD:FindFirstChildOfClass("Humanoid")
-		local TORSO = GetRoot(CHILD, false)
-		if HUM and TORSO then
-			if INSTAKILL then
-				CHILD:BreakJoints()
+local function playSound(soundId: number, parent: Instance, volume: number, speed: number): ()
+	local sound = Instance.new("Sound")
+	sound.SoundId = "rbxassetid://" .. tostring(soundId)
+	sound.Volume = volume
+	sound.PlaybackSpeed = speed
+	sound.Parent = parent
+	sound:Play()
+	Debris:AddItem(sound, 6)
+end
+
+local function spawnWackyEffect(parent: Instance, spec: EffectSpec): ()
+	if activeEffectsCount >= CONFIG.MaxConcurrentEffects then
+		return
+	end
+	activeEffectsCount += 1
+
+	local part = Instance.new("Part")
+	part.Name = "WACKYEFFECT"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.Material = Enum.Material.Neon
+	part.Color = spec.color
+	part.Transparency = spec.startTrans
+	part.CFrame = spec.cframe
+
+	local mesh: SpecialMesh? = nil
+	if spec.effectType == "Sphere" or spec.effectType == "Cylinder" then
+		part.Shape = if spec.effectType == "Sphere" then Enum.PartType.Ball else Enum.PartType.Cylinder
+		part.Size = spec.size
+	else
+		part.Size = VT(1, 1, 1)
+		local m = Instance.new("SpecialMesh")
+		if spec.effectType == "Ring" then
+			m.MeshType = Enum.MeshType.FileMesh
+			m.MeshId = "rbxassetid://3270017"
+		elseif spec.effectType == "Slash" then
+			m.MeshType = Enum.MeshType.FileMesh
+			m.MeshId = "rbxassetid://662586858"
+		elseif spec.effectType == "Round Slash" then
+			m.MeshType = Enum.MeshType.FileMesh
+			m.MeshId = "rbxassetid://662585058"
+		elseif spec.effectType == "Swirl" then
+			m.MeshType = Enum.MeshType.FileMesh
+			m.MeshId = "rbxassetid://1051557"
+		elseif spec.effectType == "Skull" then
+			m.MeshType = Enum.MeshType.FileMesh
+			m.MeshId = "rbxassetid://4770583"
+		elseif spec.effectType == "Crystal" then
+			m.MeshType = Enum.MeshType.FileMesh
+			m.MeshId = "rbxassetid://9756362"
+		else
+			m.MeshType = Enum.MeshType.Brick
+		end
+		m.Scale = spec.size
+		m.Parent = part
+		mesh = m
+	end
+
+	part.Parent = parent
+
+	local cleaned = false
+	local function cleanupPart(): ()
+		if cleaned then
+			return
+		end
+		cleaned = true
+		if part.Parent ~= nil then
+			part:Destroy()
+		end
+		activeEffectsCount = math.max(activeEffectsCount - 1, 0)
+	end
+
+	local entry = registerCleanup(cleanupPart)
+	table.insert(rigCleanupEntries, entry)
+
+	trackThread(task.spawn(function()
+		local elapsed = 0
+		local maxTime = math.max(spec.maxTime, 0.05)
+		local currentCf = spec.cframe
+		while elapsed < maxTime and not cleaned and part.Parent ~= nil do
+			local dt = RunService.Heartbeat:Wait()
+			if cleaned then
+				break
+			end
+			elapsed += dt
+			local alpha = math.clamp(elapsed / maxTime, 0, 1)
+			currentCf = CF(currentCf.Position + spec.moveDir * (dt * 60))
+				* ANGLES(RAD(spec.rotSpeed * dt * 60), RAD(spec.rotSpeed * dt * 60), RAD(spec.rotSpeed * dt * 60))
+			part.CFrame = currentCf
+			part.Transparency = spec.startTrans + (spec.endTrans - spec.startTrans) * alpha
+			if mesh then
+				mesh.Scale = mesh.Scale + spec.scaleStep * (dt * 60)
 			else
-				ApplyDamage(HUM, MRANDOM(MINDMG, MAXDMG))
+				part.Size = part.Size + spec.scaleStep * (dt * 60)
 			end
-			if FLING > 0 then
-				local dir = (TORSO.Position - POSITION)
-				local unit = dir.Magnitude > 1e-4 and dir.Unit or VT(0, 1, 0)
-				for _, c in ipairs(CHILD:GetChildren()) do
-					if c:IsA("BasePart") then
-						c.AssemblyLinearVelocity = unit * FLING
-					end
+		end
+		releaseCleanup(entry, true)
+	end))
+end
+
+local function spawnShadowAfterimage(shadow: ShadowBundle): ()
+	if activeEffectsCount >= CONFIG.MaxConcurrentEffects then
+		return
+	end
+	if shadow.effectsFolder.Parent == nil then
+		return
+	end
+
+	local ghosts: { Part } = {}
+	for _, srcPart in ipairs(shadow.ghostParts) do
+		if activeEffectsCount >= CONFIG.MaxConcurrentEffects then
+			break
+		end
+		if srcPart.Parent ~= nil then
+			activeEffectsCount += 1
+			local ghost = Instance.new("Part")
+			ghost.Name = "ShadowAfterimage"
+			ghost.Anchored = true
+			ghost.CanCollide = false
+			ghost.CanTouch = false
+			ghost.CanQuery = false
+			ghost.Material = Enum.Material.Neon
+			ghost.Color = C3(1, 1, 1)
+			ghost.Size = srcPart.Size
+			ghost.CFrame = srcPart.CFrame
+			ghost.Transparency = 0.45
+			ghost.Parent = shadow.effectsFolder
+			table.insert(ghosts, ghost)
+		end
+	end
+
+	if #ghosts == 0 then
+		return
+	end
+
+	local cleaned = false
+	local function cleanupGhosts(): ()
+		if cleaned then
+			return
+		end
+		cleaned = true
+		for _, g in ipairs(ghosts) do
+			if g.Parent ~= nil then
+				g:Destroy()
+			end
+			activeEffectsCount = math.max(activeEffectsCount - 1, 0)
+		end
+		table.clear(ghosts)
+	end
+
+	local entry = registerCleanup(cleanupGhosts)
+	table.insert(rigCleanupEntries, entry)
+
+	trackThread(task.spawn(function()
+		local elapsed = 0
+		local life = math.max(CONFIG.AfterimageLifetime, 0.05)
+		while elapsed < life and not cleaned do
+			local dt = RunService.Heartbeat:Wait()
+			if cleaned then
+				break
+			end
+			elapsed += dt
+			local alpha = math.clamp(elapsed / life, 0, 1)
+			for _, g in ipairs(ghosts) do
+				if g.Parent ~= nil then
+					g.Transparency = 0.45 + alpha * 0.55
 				end
 			end
+		end
+		releaseCleanup(entry, true)
+	end))
+end
+
+local function trySpawnAttackAfterimage(shadow: ShadowBundle, lastPos: Vector3?, lastClock: number): (Vector3, number)
+	local now = os.clock()
+	local currentPos = shadow.rootPart.Position
+	if not lastPos then
+		return currentPos, now
+	end
+	if (currentPos - lastPos).Magnitude >= CONFIG.AfterimageStepDistance
+		and (now - lastClock) >= CONFIG.AfterimageMinInterval then
+		spawnShadowAfterimage(shadow)
+		return currentPos, now
+	end
+	return lastPos, lastClock
+end
+
+local function sanitizeShadowClone(clone: Model): ()
+	for _, desc in ipairs(clone:GetDescendants()) do
+		if desc:IsA("BaseScript") or desc:IsA("Accessory") or desc:IsA("Tool") or desc:IsA("ForceField") then
+			desc:Destroy()
 		end
 	end
 end
 
-local function Intro(): ()
-	EQUIPPED = true
-	ATTACK = true
-	Rooted = true
-	Disable_Jump = true
-	Humanoid.WalkSpeed = 0
+local function setupShadow(rig: RigBundle): ShadowBundle?
+	local prevArchivable = rig.character.Archivable
+	rig.character.Archivable = true
+	local clone = rig.character:Clone()
+	rig.character.Archivable = prevArchivable
+	if not clone then
+		return nil
+	end
 
-	local doneStance = false
-	trackThread(task.spawn(function()
-		repeat
-			Swait()
-			RootPart2.Anchored = true
-			for _, c in ipairs(SHADOW:GetChildren()) do
-				if c:IsA("BasePart") then
-					c.Color = C3(1, 1, 1)
-					if c ~= RootPart2 then
-						c.Transparency = math.clamp(E + 0.15 * SIN(SINE / 12), 0, 1)
-					end
-					for _, child in ipairs(c:GetChildren()) do
-						if child:IsA("Decal") then
-							child:Destroy()
-						end
-					end
-					c.CanCollide = false
-					c.Material = Enum.Material.Neon
-				end
-			end
-			RootJoint.C0 = Clerp(RootJoint.C0, ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(-5), RAD(0), RAD(-35)), 1 / Animation_Speed)
-			Neck.C0 = Clerp(Neck.C0, NECKC0 * CF(0, 0, 0) * ANGLES(RAD(0), RAD(0), RAD(35)), 1 / Animation_Speed)
-			RightShoulder.C0 = Clerp(RightShoulder.C0, CF(1.5, 0.5, 0) * ANGLES(RAD(-1), RAD(0), RAD(3)) * RIGHTSHOULDERC0, 1 / Animation_Speed)
-			LeftShoulder.C0 = Clerp(LeftShoulder.C0, CF(-1.5, 0.5, 0) * ANGLES(RAD(-1), RAD(0), RAD(-3)) * LEFTSHOULDERC0, 1 / Animation_Speed)
-			RightHip.C0 = Clerp(RightHip.C0, CF(1, -1, -0.01) * ANGLES(RAD(-12), RAD(80), RAD(0)) * ANGLES(RAD(-2), RAD(0), RAD(0)), 1 / Animation_Speed)
-			LeftHip.C0 = Clerp(LeftHip.C0, CF(-1, -1, -0.01) * ANGLES(RAD(0), RAD(-60), RAD(0)) * ANGLES(RAD(-2), RAD(0), RAD(0)), 1 / Animation_Speed)
-		until doneStance or ATTACK == false
+	sanitizeShadowClone(clone)
+	clone.Name = LocalPlayer.Name .. "'s War"
+	clone.Parent = nil
+	table.insert(rigCleanupEntries, registerCleanup(function()
+		if clone.Parent ~= nil then
+			clone:Destroy()
+		end
 	end))
 
-	Swait(30)
-	SHADOW.Parent = Character
-	SHADOW:PivotTo(RootPart.CFrame * CF(0, -20, 5))
-	local _, groundPos = Raycast((RootPart.CFrame * CF(0, 0, 5)).Position, VT(0, -1, 0), 8, { Character, SHADOW, Effects })
+	local hrp = clone:FindFirstChild("HumanoidRootPart")
+	local torso = clone:FindFirstChild("Torso")
+	local head = clone:FindFirstChild("Head")
+	local rArm = clone:FindFirstChild("Right Arm")
+	local lArm = clone:FindFirstChild("Left Arm")
+	local rLeg = clone:FindFirstChild("Right Leg")
+	local lLeg = clone:FindFirstChild("Left Leg")
 
-	for _ = 1, 180 do
-		Swait()
-		E = math.max(E - 0.0044, 0.15)
-		local AREA = CF(groundPos) * ANGLES(RAD(0), RAD(MRANDOM(0, 360)), RAD(0)) * CF(0, 0, MRANDOM(2, 18))
-		WACKYEFFECT({
-			Time = MRANDOM(18, 50),
-			EffectType = "Sphere",
-			Size = VT(1, 1, 1),
-			Size2 = VT(0, 45, 0),
-			Transparency = 0,
-			Transparency2 = 0,
-			CFrame = AREA,
-			MoveToPos = AREA.Position + VT(0, MRANDOM(35, 160), 0),
-			Material = Enum.Material.Neon,
-			Color = C3(1, 1, 1),
-		})
-		RootPart2.CFrame = Clerp(RootPart2.CFrame, RootPart.CFrame * CF(0, 6, 5), 0.02)
-		RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(-5), RAD(0), RAD(0)), 1 / Animation_Speed)
-		Neck2.C0 = Clerp(Neck2.C0, NECKC0 * CF(0, 0, 0 + (1 * SIZE - 1)) * ANGLES(RAD(-25), RAD(0), RAD(0)), 1 / Animation_Speed)
-		RightShoulder2.C0 = Clerp(RightShoulder2.C0, CF(1.5 * SIZE, 0.5 * SIZE, 0) * ANGLES(RAD(-15), RAD(0), RAD(45)) * RIGHTSHOULDERC0, 1 / Animation_Speed)
-		LeftShoulder2.C0 = Clerp(LeftShoulder2.C0, CF(-1.5 * SIZE, 0.5 * SIZE, 0) * ANGLES(RAD(-15), RAD(0), RAD(-45)) * LEFTSHOULDERC0, 1 / Animation_Speed)
-		RightHip2.C0 = Clerp(RightHip2.C0, CF(1 * SIZE, -0.7 * SIZE, -0.5 * SIZE) * ANGLES(RAD(-25), RAD(80), RAD(0)), 1 / Animation_Speed)
-		LeftHip2.C0 = Clerp(LeftHip2.C0, CF(-1 * SIZE, -0.7 * SIZE, -0.5 * SIZE) * ANGLES(RAD(-25), RAD(-80), RAD(0)), 1 / Animation_Speed)
+	if not (hrp and hrp:IsA("BasePart")
+		and torso and torso:IsA("BasePart")
+		and head and head:IsA("BasePart")
+		and rArm and rArm:IsA("BasePart")
+		and lArm and lArm:IsA("BasePart")
+		and rLeg and rLeg:IsA("BasePart")
+		and lLeg and lLeg:IsA("BasePart")) then
+		clone:Destroy()
+		return nil
 	end
 
-	CreateSound(ROAR, Head2, 10, 1, false)
-	for _ = 1, 60 do
-		Swait()
-		RootPart2.CFrame = Clerp(RootPart2.CFrame, RootPart.CFrame * CF(0, 6, 5), 0.1)
-		RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(35), RAD(0), RAD(0)), 1 / Animation_Speed)
-		Neck2.C0 = Clerp(Neck2.C0, NECKC0 * CF(0, 0, 0 + (1 * SIZE - 1)) * ANGLES(RAD(-35), RAD(0), RAD(0)), 1 / Animation_Speed)
-		RightShoulder2.C0 = Clerp(RightShoulder2.C0, CF(1.5 * SIZE, 0.5 * SIZE, 0) * ANGLES(RAD(-45), RAD(0), RAD(25)) * RIGHTSHOULDERC0, 1 / Animation_Speed)
-		LeftShoulder2.C0 = Clerp(LeftShoulder2.C0, CF(-1.5 * SIZE, 0.5 * SIZE, 0) * ANGLES(RAD(-45), RAD(0), RAD(-25)) * LEFTSHOULDERC0, 1 / Animation_Speed)
+	local rJoint = hrp:FindFirstChild("RootJoint")
+	local neck = torso:FindFirstChild("Neck")
+	local rSh = torso:FindFirstChild("Right Shoulder")
+	local lSh = torso:FindFirstChild("Left Shoulder")
+	local rHip = torso:FindFirstChild("Right Hip")
+	local lHip = torso:FindFirstChild("Left Hip")
+
+	if not (rJoint and rJoint:IsA("Motor6D")
+		and neck and neck:IsA("Motor6D")
+		and rSh and rSh:IsA("Motor6D")
+		and lSh and lSh:IsA("Motor6D")
+		and rHip and rHip:IsA("Motor6D")
+		and lHip and lHip:IsA("Motor6D")) then
+		clone:Destroy()
+		return nil
 	end
 
-	doneStance = true
-	ATTACK = false
-	Rooted = false
+	hrp.Size = rig.rootPart.Size * SHADOW_SCALE
+	torso.Size = rig.torso.Size * SHADOW_SCALE
+	rArm.Size = rig.rightArm.Size * SHADOW_SCALE
+	lArm.Size = rig.leftArm.Size * SHADOW_SCALE
+	rLeg.Size = rig.rightLeg.Size * SHADOW_SCALE
+	lLeg.Size = rig.leftLeg.Size * SHADOW_SCALE
+	head.Size = VT(1, 1, 1) * SHADOW_SCALE
+
+	rJoint.C0 = ROOTC0
+	rJoint.C1 = ROOTC0
+	neck.C0 = NECKC0 * CF(0, 0, SHADOW_SCALE - 1)
+	neck.C1 = CF(0, -0.5 * SHADOW_SCALE, 0) * ANGLES(RAD(-90), RAD(0), RAD(180))
+	rSh.C1 = CF(0, 0.5 * SHADOW_SCALE, -0.35 * SHADOW_SCALE)
+	lSh.C1 = CF(0, 0.5 * SHADOW_SCALE, -0.35 * SHADOW_SCALE)
+	rHip.C0 = CF(SHADOW_SCALE, -SHADOW_SCALE, 0) * ANGLES(RAD(0), RAD(90), RAD(0))
+	lHip.C0 = CF(-SHADOW_SCALE, -SHADOW_SCALE, 0) * ANGLES(RAD(0), RAD(-90), RAD(0))
+	rHip.C1 = CF(0.5 * SHADOW_SCALE, SHADOW_SCALE, 0) * ANGLES(RAD(0), RAD(90), RAD(0))
+	lHip.C1 = CF(-0.5 * SHADOW_SCALE, SHADOW_SCALE, 0) * ANGLES(RAD(0), RAD(-90), RAD(0))
+
+	rJoint.Parent = rig.rootPart
+	neck.Parent = rig.torso
+	rSh.Parent = rig.torso
+	lSh.Parent = rig.torso
+	rHip.Parent = rig.torso
+	lHip.Parent = rig.torso
+	hrp.Anchored = true
+	clone.PrimaryPart = hrp
+
+	local effectsFolder = Instance.new("Folder")
+	effectsFolder.Name = "Effects"
+	effectsFolder.Parent = rig.character
+	table.insert(rigCleanupEntries, registerCleanup(function()
+		if effectsFolder.Parent ~= nil then
+			effectsFolder:Destroy()
+		end
+	end))
+
+	return {
+		model = clone,
+		rootPart = hrp,
+		torso = torso,
+		head = head,
+		rightArm = rArm,
+		leftArm = lArm,
+		rightLeg = rLeg,
+		leftLeg = lLeg,
+		rootJoint = rJoint,
+		neck = neck,
+		rightShoulder = rSh,
+		leftShoulder = lSh,
+		rightHip = rHip,
+		leftHip = lHip,
+		effectsFolder = effectsFolder,
+		ghostParts = { torso, head, rArm, lArm, rLeg, lLeg },
+	}
 end
 
-local function Roar(TABLE: { Model }?): ()
-	ATTACK = true
-	Rooted = true
-	local stoppedStance = false
-	trackThread(task.spawn(function()
-		repeat
-			Swait()
-			RootPart2.CFrame = Clerp(RootPart2.CFrame, RootPart.CFrame * CF(0, 8, 0), 0.1)
-			RootJoint.C0 = Clerp(RootJoint.C0, ROOTC0 * CF(0, 0, 0), 0.15 / Animation_Speed)
-			Neck.C0 = Clerp(Neck.C0, NECKC0 * CF(0, 0, 0) * ANGLES(RAD(35), RAD(0), RAD(0)), 0.15 / Animation_Speed)
-		until stoppedStance
-	end))
+local function playIntro(rig: RigBundle, shadow: ShadowBundle): ()
+	attackActive = true
+	rootedActive = true
+	currentPoseName = "Intro"
+	playSound(CONFIG.RoarSoundId, shadow.effectsFolder, 4, 1)
 
-	CreateSound(ROAR, Effects, 4, 1, false)
-	if TABLE then
-		for idx = 1, #TABLE do
-			local model = TABLE[idx]
+	local _, groundPos = castRay(
+		rig.rootPart.Position,
+		VT(0, -1, 0),
+		24,
+		{ rig.character, shadow.model, shadow.effectsFolder }
+	)
+
+	for i = 1, 18 do
+		if not activeRig or not activeShadow then
+			break
+		end
+		local ringCf = CF(groundPos) * ANGLES(0, RAD(MRANDOM(0, 360)), 0) * CF(0, 0, MRANDOM(1, 20))
+		spawnWackyEffect(shadow.effectsFolder, {
+			effectType = "Sphere",
+			cframe = ringCf,
+			size = VT(1, 2, 1),
+			moveDir = VT(0, MRANDOM(5, 10) / 10, 0),
+			color = C3(1, 1, 1),
+			rotSpeed = 0,
+			maxTime = 0.65,
+			startTrans = 0,
+			endTrans = 1,
+			scaleStep = VT(0.1, 1, 0.1),
+		})
+		if i % 3 == 0 then
+			RunService.Heartbeat:Wait()
+		end
+	end
+
+	rootedActive = false
+	attackActive = false
+	currentPoseName = "Idle"
+end
+
+local function stepJoints(rig: RigBundle, dt: number): ()
+	local alpha = math.clamp(dt * 12, 0, 1)
+	local targetRoot = baseRootC0
+	local targetNeck = baseNeckC0
+	local targetRSh = baseRightShoulderC0
+	local targetLSh = baseLeftShoulderC0
+	local targetRHip = baseRightHipC0
+	local targetLHip = baseLeftHipC0
+
+	if currentPoseName == "Punch" then
+		targetRSh = CF(1, 0.5, -0.45) * ANGLES(RAD(90), RAD(0), RAD(10))
+		targetLSh = CF(-1, 0.5, 0.25) * ANGLES(RAD(-35), RAD(-40), RAD(-15))
+		targetNeck = NECKC0 * ANGLES(RAD(-5), RAD(-15), RAD(0))
+	elseif currentPoseName == "Uppercut" then
+		targetRSh = CF(1, 0.7, -0.25) * ANGLES(RAD(155), RAD(0), RAD(0))
+		targetNeck = NECKC0 * ANGLES(RAD(12), RAD(0), RAD(0))
+	elseif currentPoseName == "Throw" then
+		targetRSh = CF(1, 0.6, -0.35) * ANGLES(RAD(110), RAD(15), RAD(0))
+		targetLSh = CF(-1, 0.6, -0.35) * ANGLES(RAD(110), RAD(-15), RAD(0))
+	elseif currentPoseName == "Roar" then
+		targetRSh = CF(1, 0.5, 0) * ANGLES(RAD(45), RAD(25), RAD(45))
+		targetLSh = CF(-1, 0.5, 0) * ANGLES(RAD(45), RAD(-25), RAD(-45))
+		targetNeck = NECKC0 * ANGLES(RAD(22), RAD(0), RAD(0))
+	elseif currentPoseName == "Taunt" then
+		targetRSh = CF(1, 0.5, -0.2) * ANGLES(RAD(75), RAD(0), RAD(-20))
+		targetNeck = NECKC0 * ANGLES(RAD(0), RAD(20), RAD(10))
+	else
+		local vel = rig.rootPart.AssemblyLinearVelocity
+		local horizSpeed = VT(vel.X, 0, vel.Z).Magnitude
+		if vel.Y > 2 then
+			targetRHip = baseRightHipC0 * ANGLES(RAD(-20), RAD(0), RAD(0))
+			targetLHip = baseLeftHipC0 * ANGLES(RAD(-35), RAD(0), RAD(0))
+		elseif vel.Y < -2 then
+			targetRHip = baseRightHipC0 * ANGLES(RAD(20), RAD(0), RAD(0))
+			targetLHip = baseLeftHipC0 * ANGLES(RAD(10), RAD(0), RAD(0))
+		elseif horizSpeed > 1.5 then
+			local swing = SIN(sineCounter) * 0.65
+			targetRHip = baseRightHipC0 * ANGLES(swing, RAD(0), RAD(0))
+			targetLHip = baseLeftHipC0 * ANGLES(-swing, RAD(0), RAD(0))
+			targetRSh = baseRightShoulderC0 * ANGLES(-swing * 0.7, RAD(0), RAD(0))
+			targetLSh = baseLeftShoulderC0 * ANGLES(swing * 0.7, RAD(0), RAD(0))
+		else
+			local breathe = SIN(sineCounter * 0.5) * 0.04
+			targetNeck = NECKC0 * ANGLES(breathe, RAD(0), RAD(0))
+		end
+	end
+
+	rig.rootJoint.C0 = rig.rootJoint.C0:Lerp(targetRoot, alpha)
+	rig.neck.C0 = rig.neck.C0:Lerp(targetNeck, alpha)
+	rig.rightShoulder.C0 = rig.rightShoulder.C0:Lerp(targetRSh, alpha)
+	rig.leftShoulder.C0 = rig.leftShoulder.C0:Lerp(targetLSh, alpha)
+	rig.rightHip.C0 = rig.rightHip.C0:Lerp(targetRHip, alpha)
+	rig.leftHip.C0 = rig.leftHip.C0:Lerp(targetLHip, alpha)
+end
+
+local function runPunch(): ()
+	local rig = activeRig
+	local shadow = activeShadow
+	if not rig or not shadow or attackActive then
+		return
+	end
+	attackActive = true
+	currentPoseName = "Punch"
+	moveSpeed = 12
+	playSound(588693579, shadow.rightArm, 6, MRANDOM(8, 12) / 10)
+
+	local punchGhostPos: Vector3? = shadow.rootPart.Position
+	local punchGhostClock = os.clock()
+
+	for _ = 1, 8 do
+		if not activeRig or not activeShadow then
+			break
+		end
+		spawnWackyEffect(shadow.effectsFolder, {
+			effectType = "Slash",
+			cframe = shadow.rightArm.CFrame * ANGLES(RAD(MRANDOM(-40, 40)), RAD(MRANDOM(-40, 40)), RAD(MRANDOM(-40, 40))),
+			size = VT(0.08, 0.08, 0.08),
+			moveDir = VT(0, 0, 0),
+			color = C3(1, 1, 1),
+			rotSpeed = 12,
+			maxTime = 0.25,
+			startTrans = 0.1,
+			endTrans = 1,
+			scaleStep = VT(0.015, 0.015, 0.015),
+		})
+		shadow.rootPart.CFrame = shadow.rootPart.CFrame:Lerp(rig.rootPart.CFrame * CF(0, 3, -5), 0.4)
+		punchGhostPos, punchGhostClock = trySpawnAttackAfterimage(shadow, punchGhostPos, punchGhostClock)
+		RunService.Heartbeat:Wait()
+	end
+
+	if activeRig and activeShadow then
+		local center = (activeShadow.rightArm.CFrame * CF(0, -2, 0)).Position
+		local targets = queryTargetsInRadius(activeRig, center, CONFIG.PunchRadius)
+		for _, model in ipairs(targets) do
 			local hum = model:FindFirstChildOfClass("Humanoid")
-			local root = GetRoot(model, true)
-			if hum and root then
-				ApplyDamage(hum, MRANDOM(25, 50))
-				local dir = root.Position - RootPart.Position
+			local torso = getTargetRoot(model, false)
+			if hum and torso then
+				playSound(260430117, torso, 3, MRANDOM(8, 12) / 10)
+				applyDamage(hum, rollDamage(CONFIG.PunchDamage))
+				local dir = torso.Position - activeRig.rootPart.Position
 				local unit = dir.Magnitude > 1e-4 and dir.Unit or VT(0, 1, 0)
-				root.AssemblyLinearVelocity = unit * 150
+				torso.AssemblyLinearVelocity = unit * CONFIG.PunchKnockbackSpeed
 			end
 		end
 	end
 
-	for _ = 1, 45 do
-		Swait()
-		local hitFloor, hitPos = Raycast(RootPart2.Position, VT(0, -1, 0), 32, { Character, SHADOW, Effects })
-		if hitFloor then
-			CreateFlyingDebree(hitFloor, CF(hitPos), 1, VT(1, 1, 1) * MRANDOM(7, 15) / 10, 5, 60)
-		end
-		WACKYEFFECT({
-			EffectType = "Wave",
-			Size = VT(20, 1, 20),
-			Size2 = VT(25 + MRANDOM(0, 8), 7, 25 + MRANDOM(0, 8)),
-			Transparency = 0.9,
-			Transparency2 = 1,
-			CFrame = CF(hitPos) * ANGLES(RAD(0), RAD(MRANDOM(0, 360)), RAD(0)),
-			RotationY = 5,
-			Material = Enum.Material.Neon,
-			Color = C3(1, 1, 1),
-		})
-	end
-
-	stoppedStance = true
-	ATTACK = false
-	Rooted = false
+	moveSpeed = 16
+	currentPoseName = "Idle"
+	attackActive = false
 end
 
-local function Punch(): ()
-	ATTACK = true
-	Rooted = false
-	Speed = 12
-	CreateSound(588693579, RightArm2, 6, MRANDOM(8, 12) / 10, false)
+local function runThrow(): ()
+	local rig = activeRig
+	local shadow = activeShadow
+	if not rig or not shadow or attackActive or replayActive then
+		return
+	end
+	attackActive = true
+	replayActive = true
+	activeFollowUpMove = "Throw"
+	currentPoseName = "Throw"
+	throwFollowUpRequested = false
+	syncHudVisualStates()
+
+	local aimPos = getAimWorldPosition(rig)
+	local elevatedOrigin = shadow.rootPart.Position + VT(0, 50, 0)
+	rig.humanoid.PlatformStand = true
+	rig.rootPart.Anchored = true
+
+	local throwGhostPos: Vector3? = shadow.rootPart.Position
+	local throwGhostClock = os.clock()
 
 	for _ = 1, 12 do
-		Swait()
-		WACKYEFFECT({
-			EffectType = "Box",
-			Size = RightArm2.Size,
-			Size2 = RightArm2.Size,
-			Transparency = RightArm2.Transparency,
-			Transparency2 = 1,
-			CFrame = RightArm2.CFrame,
-			Material = Enum.Material.Neon,
-			Color = C3(1, 1, 1),
-		})
-		RootPart2.CFrame = Clerp(RootPart2.CFrame, RootPart.CFrame * CF(0, 3, -5), 0.4)
-		RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(45), RAD(0), RAD(45)), 0.5 / Animation_Speed)
-	end
-
-	local hitPoint = (RightArm2.CFrame * CF(0, -2, 0)).Position
-	local targets = queryTargetModelsInRadius(hitPoint, 15)
-	for _, CHILD in ipairs(targets) do
-		local HUM = CHILD:FindFirstChildOfClass("Humanoid")
-		local TORSO = GetRoot(CHILD, false)
-		if HUM and TORSO then
-			trackThread(task.spawn(function()
-				CreateSound(260430117, TORSO, 3, MRANDOM(8, 12) / 10, false)
-				local wasAnchored = TORSO.Anchored
-				TORSO.Anchored = true
-				local baseCF = TORSO.CFrame
-				for _ = 1, 25 do
-					if TORSO.Parent == nil or HUM.Health <= 0 then
-						break
-					end
-					Swait()
-					ApplyDamage(HUM, 1)
-					TORSO.CFrame = baseCF * CF(MRANDOM(-2, 2) / 10, MRANDOM(-2, 2) / 10, MRANDOM(-2, 2) / 10)
-				end
-				if TORSO.Parent ~= nil then
-					TORSO.Anchored = wasAnchored
-				end
-			end))
-		end
-	end
-
-	if #targets > 0 then
-		Roar(targets)
-	end
-
-	Speed = 16
-	ATTACK = false
-	Rooted = false
-end
-
-local function Throw(): ()
-	ATTACK = true
-	Rooted = false
-	REPLAY = true
-	local DEBREE: { { Part } } = {}
-
-	local CFRAME = RootPart2.CFrame * CF(0, 50, 0)
-	Humanoid.PlatformStand = true
-	UNANCHOR = false
-
-	local aimPos = Mouse.Hit.Position
-	for _ = 1, 20 do
-		Swait()
-		aimPos = Mouse.Hit.Position
-		RootPart2.CFrame = Clerp(RootPart2.CFrame, CF(CFRAME.Position, VT(aimPos.X, RootPart2.Position.Y, aimPos.Z)), 0.2)
-		RootPart.CFrame = RootPart2.CFrame * CF(0, -1, -2)
-	end
-
-	local WELD = CreateWeldOrSnapOrMotor("Weld", RightArm2, RightArm2, Torso, CF(0, -2, 0) * ANGLES(RAD(-90), RAD(0), RAD(0)), CF(0, 0, 0))
-	Swait(10)
-	if WELD.Parent ~= nil then
-		WELD:Destroy()
-	end
-
-	RootPart.CFrame = CF((RightArm2.CFrame * CF(0, -3, 0)).Position, Mouse.Hit.Position)
-	CreateSound(588693579, RightArm2, 6, MRANDOM(8, 12) / 10, false)
-
-	local FLOOR: BasePart? = nil
-	for _ = 1, 80 do
-		Swait()
-		local hitPart, hitPos = Raycast(RootPart.Position, RootPart.CFrame.LookVector, 6, { Character, SHADOW, Effects })
-		if hitPart then
-			FLOOR = hitPart
-			local oriY = RootPart.Orientation.Y
-			RootPart.CFrame = CF(hitPos + VT(0, 3.5, 0)) * ANGLES(0, RAD(oriY), 0)
-			RootJoint.Parent = RootPart
+		if not activeRig or not activeShadow then
 			break
-		else
-			RootPart.CFrame = RootPart.CFrame * CF(0, 0, -6)
 		end
+		aimPos = getAimWorldPosition(activeRig)
+		local lookTarget = VT(aimPos.X, elevatedOrigin.Y, aimPos.Z)
+		shadow.rootPart.CFrame = CFrame.lookAt(elevatedOrigin, lookTarget)
+		rig.rootPart.CFrame = shadow.rootPart.CFrame * CF(0, -1, -2)
+		throwGhostPos, throwGhostClock = trySpawnAttackAfterimage(shadow, throwGhostPos, throwGhostClock)
+		RunService.Heartbeat:Wait()
 	end
 
-	UNANCHOR = true
-	Humanoid.PlatformStand = false
+	if activeRig and activeShadow then
+		rig.rootPart.CFrame = CFrame.lookAt((activeShadow.rightArm.CFrame * CF(0, -3, 0)).Position, aimPos)
+		playSound(588693579, activeShadow.rightArm, 6, MRANDOM(8, 12) / 10)
 
-	if FLOOR then
-		local FLING = false
-		local ROCKS = MRANDOM(8, 13)
-		local rockTargets: { CFrame } = {}
-		local rockOrients: { Vector3 } = {}
-		for i = 1, ROCKS do
-			local DEBREEPART = CreatePart(3, Effects, FLOOR.Material, 0, 0, FLOOR.BrickColor.Name, "Debree", VT(1, 1, 1) * MRANDOM(2, 7), true)
-			DEBREEPART.CFrame = CF(RootPart.Position - VT(0, 7, 0)) * ANGLES(RAD(0), RAD(360 / ROCKS * i), RAD(0)) * CF(0, 0, MRANDOM(20, 28)) * ANGLES(RAD(MRANDOM(0, 360)), RAD(MRANDOM(0, 360)), RAD(MRANDOM(0, 360)))
-			table.insert(DEBREE, { DEBREEPART })
-			table.insert(rockOrients, DEBREEPART.Orientation)
-			table.insert(rockTargets, CF(DEBREEPART.Position + VT(0, MRANDOM(3, 7) + 8, 0)))
+		local hitFloor: BasePart? = nil
+		local impactPos = rig.rootPart.Position
+		for _ = 1, 70 do
+			if not activeRig or not activeShadow then
+				break
+			end
+			local part, pos = castRay(
+				rig.rootPart.Position,
+				rig.rootPart.CFrame.LookVector,
+				6,
+				{ rig.character, shadow.model, shadow.effectsFolder }
+			)
+			if part then
+				hitFloor = part
+				impactPos = pos
+				rig.rootPart.CFrame = CF(pos + VT(0, 3.5, 0))
+				break
+			end
+			rig.rootPart.CFrame = rig.rootPart.CFrame * CF(0, 0, -6)
+			throwGhostPos, throwGhostClock = trySpawnAttackAfterimage(shadow, throwGhostPos, throwGhostClock)
+			RunService.Heartbeat:Wait()
 		end
 
-		trackThread(task.spawn(function()
-			repeat
-				Swait()
-				for idx = 1, #DEBREE do
-					local rock = DEBREE[idx][1]
+		if hitFloor and activeRig and activeShadow then
+			local rockCount = MRANDOM(8, 13)
+			local rocks: { Part } = {}
+			local hoverTargets: { CFrame } = {}
+			for i = 1, rockCount do
+				local rock = Instance.new("Part")
+				rock.Name = "MeteorDebree"
+				rock.Anchored = true
+				rock.CanCollide = false
+				rock.Material = hitFloor.Material
+				rock.Color = hitFloor.Color
+				rock.Size = VT(1, 1, 1) * MRANDOM(2, 7)
+				local spawnCf = CF(impactPos - VT(0, 4, 0))
+					* ANGLES(0, RAD((360 / rockCount) * i), 0)
+					* CF(0, 0, MRANDOM(16, 24))
+				rock.CFrame = spawnCf
+				rock.Parent = shadow.effectsFolder
+				table.insert(rocks, rock)
+				table.insert(hoverTargets, CF(spawnCf.Position + VT(0, MRANDOM(8, 14), 0)))
+			end
+
+			for _ = 1, 35 do
+				if throwFollowUpRequested or not activeRig or not activeShadow then
+					break
+				end
+				for idx, rock in ipairs(rocks) do
 					if rock.Parent ~= nil then
-						rock.CFrame = Clerp(rock.CFrame, rockTargets[idx], 0.3)
-						rock.Orientation = rockOrients[idx]
+						rock.CFrame = rock.CFrame:Lerp(hoverTargets[idx], 0.25)
 					end
 				end
-			until FLING or ATTACK == false
+				RunService.Heartbeat:Wait()
+			end
 
-			for idx = 1, #DEBREE do
-				local rock = DEBREE[idx][1]
-				if rock.Parent == nil then
-					continue
-				end
-				if not FLING then
-					rock.Anchored = false
-					Debris:AddItem(rock, 4)
-				else
-					trackThread(task.spawn(function()
-						rock.CFrame = CF(rock.Position, Mouse.Hit.Position)
-						for _ = 1, 120 do
+			if throwFollowUpRequested and activeRig and activeShadow then
+				local flingTarget = getAimWorldPosition(activeRig)
+				for _, rock in ipairs(rocks) do
+					if rock.Parent ~= nil then
+						local dir = flingTarget - rock.Position
+						local unit = dir.Magnitude > 1e-4 and dir.Unit or VT(0, -1, 0)
+						rock.CFrame = CFrame.lookAt(rock.Position, rock.Position + unit)
+						for _ = 1, 45 do
 							if rock.Parent == nil then
 								break
 							end
-							Swait()
-							local hitR = Raycast(rock.Position, rock.CFrame.LookVector, 3, { Character, SHADOW, Effects })
+							local hitR, posR = castRay(
+								rock.Position,
+								rock.CFrame.LookVector,
+								4,
+								{ activeRig.character, activeShadow.model, activeShadow.effectsFolder, rock }
+							)
 							if hitR then
+								rock.Position = posR
 								break
 							end
-							rock.CFrame = rock.CFrame * CF(0, 0, -3)
+							rock.CFrame = rock.CFrame * CF(0, 0, -4)
+							RunService.Heartbeat:Wait()
 						end
-						if rock.Parent ~= nil then
-							ApplyAoE(rock.Position, 22, 10, 15, 70, false)
-							WACKYEFFECT({
-								Time = 15,
-								EffectType = "Sphere",
-								Size = rock.Size,
-								Size2 = VT(35, 35, 35),
-								Transparency = 0.8,
-								Transparency2 = 1,
-								CFrame = CF(rock.Position),
-								Material = Enum.Material.Neon,
-								Color = C3(1, 1, 1),
-								SoundID = 174580476,
-								SoundPitch = 1,
-								SoundVolume = 3,
+						if rock.Parent ~= nil and activeRig and activeShadow then
+							for _, targetModel in ipairs(queryTargetsInRadius(activeRig, rock.Position, CONFIG.ThrowRockRadius)) do
+								local hum = targetModel:FindFirstChildOfClass("Humanoid")
+								local torso = getTargetRoot(targetModel, false)
+								if hum and torso then
+									applyDamage(hum, rollDamage(CONFIG.ThrowRockDamage))
+									torso.AssemblyLinearVelocity = unit * CONFIG.ThrowRockKnockbackSpeed
+								end
+							end
+							spawnWackyEffect(activeShadow.effectsFolder, {
+								effectType = "Ring",
+								cframe = rock.CFrame,
+								size = VT(1, 1, 0.2),
+								moveDir = VT(0, 0, 0),
+								color = C3(1, 1, 1),
+								rotSpeed = 0,
+								maxTime = 0.25,
+								startTrans = 0,
+								endTrans = 1,
+								scaleStep = VT(1.2, 1.2, 0),
 							})
 							rock:Destroy()
 						end
-					end))
-					Swait(4)
-				end
-			end
-		end))
-
-		local undoShadow = FacialShadow()
-		CreateSound(765590102, Torso, 2, MRANDOM(8, 12) / 10, false)
-		local keyConn: RBXScriptConnection? = nil
-		keyConn = Mouse.KeyDown:Connect(function(NEWKEY: string)
-			if NEWKEY == "e" then
-				FLING = true
-				if keyConn then
-					keyConn:Disconnect()
-				end
-			end
-		end)
-
-		for _ = 1, 45 do
-			if FLING then
-				break
-			end
-			Swait()
-		end
-		if keyConn then
-			keyConn:Disconnect()
-		end
-		undoShadow()
-	end
-
-	REPLAY = false
-	ATTACK = false
-	Rooted = false
-end
-
-local function Uppercut(): ()
-	ATTACK = true
-	Rooted = false
-	REPLAY = true
-	Speed = 12
-	CreateSound(588693579, RightArm2, 6, MRANDOM(8, 12) / 10, false)
-
-	for _ = 1, 10 do
-		Swait()
-		RootPart2.CFrame = Clerp(RootPart2.CFrame, RootPart.CFrame * CF(0, 3, -5), 0.4)
-	end
-
-	type LiftedEntry = { model: Model, liftForce: BodyPosition }
-	local HITS: { LiftedEntry } = {}
-	local center = (RightArm2.CFrame * CF(0, -2, 0)).Position
-	for _, CHILD in ipairs(queryTargetModelsInRadius(center, 15)) do
-		local HUM = CHILD:FindFirstChildOfClass("Humanoid")
-		local TORSO = GetRoot(CHILD, false)
-		if HUM and TORSO then
-			CreateSound(260430117, TORSO, 3, MRANDOM(8, 12) / 10, false)
-			local grav = Instance.new("BodyPosition")
-			grav.D = 1500
-			grav.P = 20000
-			grav.MaxForce = VT(1e6, 1e6, 1e6)
-			grav.Position = TORSO.Position + VT(0, 25, 0)
-			grav.Parent = TORSO
-			TORSO.RotVelocity = VT(MRANDOM(-25, 25), MRANDOM(-25, 25), MRANDOM(-25, 25))
-			table.insert(HITS, { model = CHILD, liftForce = grav })
-			ApplyDamage(HUM, MRANDOM(12, 22))
-		end
-	end
-
-	local undoShadow = FacialShadow()
-	local WHACK = false
-	local HITTING = 0
-	local keyConn: RBXScriptConnection? = nil
-
-	if #HITS > 0 then
-		keyConn = Mouse.KeyDown:Connect(function(NEWKEY: string)
-			if NEWKEY == "r" and not WHACK then
-				WHACK = true
-				HITTING += 1
-				for _, entry in ipairs(HITS) do
-					if entry.model.Parent ~= nil then
-						local root = GetRoot(entry.model, true)
-						local hum = entry.model:FindFirstChildOfClass("Humanoid")
-						if root and hum and hum.Health > 0 then
-							hum.PlatformStand = true
-							CreateSound(260430117, root, 3, MRANDOM(8, 12) / 10, false)
-							local hitGround, hitPos = Raycast(root.Position + VT(0, 5, 0), VT(0, -1, 0), 60, { entry.model, Character, SHADOW, Effects })
-							root.CFrame = CF(hitPos)
-							ApplyDamage(hum, MRANDOM(12, 18))
-							root.RotVelocity = VT(MRANDOM(-25, 25), MRANDOM(-25, 25), MRANDOM(-25, 25)) * 4
-							if hitGround then
-								CreateFlyingDebree(hitGround, CF(hitPos), 5, VT(1, 1, 1) * MRANDOM(7, 15) / 20, 5, 30)
-							end
-						end
 					end
 				end
-				CreateSound(217767125, RightArm, 10, 1, false)
-				Swait(6)
-				WHACK = false
-			end
-		end)
-	end
-
-	for _ = 1, 45 do
-		Swait()
-		RootPart2.CFrame = Clerp(RootPart2.CFrame, RootPart.CFrame * CF(0, 3, -5), 0.5)
-	end
-
-	if keyConn then
-		keyConn:Disconnect()
-	end
-
-	for _, entry in ipairs(HITS) do
-		if entry.liftForce.Parent ~= nil then
-			entry.liftForce:Destroy()
-		end
-	end
-
-	if HITTING > 4 then
-		CreateSound(1535994137, Head, 10, 1, false)
-		Swait(30)
-	end
-
-	undoShadow()
-	Speed = 16
-	REPLAY = false
-	ATTACK = false
-	Rooted = false
-end
-
-local function TakeOn(): ()
-	ATTACK = true
-	Rooted = true
-	CreateSound(1535994669, Head, 10, 1, false)
-	for _ = 1, 30 do
-		Swait()
-		RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0.25 * COS(SINE / 12)) * ANGLES(RAD(-5 + 2 * SIN(SINE / 12)), RAD(15), RAD(35)), 0.5 / Animation_Speed)
-	end
-	ATTACK = false
-	Rooted = false
-end
-
-local function KeyDown(Key: string): ()
-	KEYHOLD = true
-	if Key == "z" and not ATTACK then
-		Punch()
-	elseif Key == "e" and not ATTACK and not REPLAY then
-		Throw()
-	elseif Key == "r" and not ATTACK and not REPLAY then
-		Uppercut()
-	elseif Key == "t" and not ATTACK then
-		Roar()
-	elseif Key == "y" and not ATTACK then
-		TakeOn()
-	end
-end
-
-trackConn(Mouse.Button1Down:Connect(function()
-	if not ATTACK then
-		HOLD = true
-	end
-end))
-
-trackConn(Mouse.Button1Up:Connect(function()
-	HOLD = false
-end))
-
-trackConn(Mouse.KeyDown:Connect(function(NEWKEY: string)
-	KeyDown(NEWKEY)
-end))
-
-trackConn(Mouse.KeyUp:Connect(function()
-	KEYHOLD = false
-end))
-
-trackConn(Humanoid.Changed:Connect(function(prop: string)
-	if prop == "Jump" and Disable_Jump then
-		Humanoid.Jump = false
-	end
-end))
-
-trackConn(LocalPlayer.CharacterRemoving:Connect(function()
-	cleanupAll()
-end))
-
-trackThread(task.spawn(function()
-	while Character.Parent ~= nil and Humanoid.Parent ~= nil do
-		Swait()
-		SINE += CHANGE
-	end
-end))
-
-while Character.Parent ~= nil and Humanoid.Parent ~= nil do
-	Swait()
-	if ANIMATE and ANIMATE.Parent ~= nil then
-		ANIMATE.Parent = nil
-	end
-	for _, v in ipairs(Humanoid:GetPlayingAnimationTracks()) do
-		v:Stop()
-	end
-
-	local TORSOVELOCITY = (RootPart.AssemblyLinearVelocity * VT(1, 0, 1)).Magnitude
-	local TORSOVERTICALVELOCITY = RootPart.AssemblyLinearVelocity.Y
-	local HITFLOOR = Raycast(RootPart.Position, VT(0, -1, 0), 4, { Character, SHADOW, Effects })
-
-	if TORSOVERTICALVELOCITY > 1 and HITFLOOR == nil then
-		ANIM = "Jump"
-		if not ATTACK then
-			RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(-5), RAD(0), RAD(0)), 1 / Animation_Speed)
-		end
-	elseif TORSOVERTICALVELOCITY < -1 and HITFLOOR == nil then
-		ANIM = "Fall"
-		if not ATTACK then
-			RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(-5), RAD(0), RAD(0)), 1 / Animation_Speed)
-		end
-	elseif TORSOVELOCITY < 1 and HITFLOOR ~= nil then
-		ANIM = "Idle"
-		if not ATTACK then
-			RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0.25 * COS(SINE / 12)) * ANGLES(RAD(-5 + 2 * SIN(SINE / 12)), RAD(15), RAD(35)), 0.5 / Animation_Speed)
-		end
-	elseif TORSOVELOCITY > 1 and HITFLOOR ~= nil then
-		ANIM = "Walk"
-		if not ATTACK then
-			RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0.25 * COS(SINE / 12)) * ANGLES(RAD(35 + 2 * SIN(SINE / 12)), RAD(0), RAD(35)), 0.5 / Animation_Speed)
-		end
-	end
-
-	if not ATTACK then
-		RootPart2.CFrame = Clerp(RootPart2.CFrame, RootPart.CFrame * CF(0, 6, 5), 0.1)
-	end
-
-	if UNANCHOR then
-		RootPart.Anchored = false
-	else
-		RootPart.Anchored = true
-	end
-	RootPart2.Anchored = true
-
-	Humanoid.MaxHealth = 200
-	Humanoid.Health = 200
-	if not Rooted then
-		Disable_Jump = false
-		Humanoid.WalkSpeed = Speed
-	else
-		Disable_Jump = true
-		Humanoid.WalkSpeed = 0
-	end
-
-	for _, c in ipairs(SHADOW:GetChildren()) do
-		if c:IsA("BasePart") then
-			c.Color = C3(1, 1, 1)
-			if c ~= RootPart2 then
-				c.Transparency = math.clamp(E + 0.15 * SIN(SINE / 12), 0, 1)
-			end
-			for _, child in ipairs(c:GetChildren()) do
-				if child:IsA("Decal") then
-					child:Destroy()
+			else
+				for _, rock in ipairs(rocks) do
+					if rock.Parent ~= nil then
+						rock.Anchored = false
+						rock.CanCollide = true
+						Debris:AddItem(rock, 3)
+					end
 				end
 			end
-			c.CanCollide = false
-			c.Material = Enum.Material.Neon
 		end
 	end
 
-	sick.Looped = true
-	sick.PlaybackSpeed = 1
-	sick.Volume = 1.5
-	sick.Parent = Character
-	sick.Playing = PLAYSONG
+	if activeRig then
+		activeRig.humanoid.PlatformStand = false
+		activeRig.rootPart.Anchored = false
+	end
+	throwFollowUpRequested = false
+	replayActive = false
+	activeFollowUpMove = nil
+	currentPoseName = "Idle"
+	attackActive = false
+	syncHudVisualStates()
+end
 
-	if not EQUIPPED then
-		Intro()
+local function runUppercut(): ()
+	local rig = activeRig
+	local shadow = activeShadow
+	if not rig or not shadow or attackActive or replayActive then
+		return
+	end
+	attackActive = true
+	replayActive = true
+	activeFollowUpMove = "Uppercut"
+	currentPoseName = "Uppercut"
+	uppercutFollowUpRequested = false
+	moveSpeed = 12
+	syncHudVisualStates()
+	playSound(588693579, shadow.rightArm, 6, MRANDOM(8, 12) / 10)
+
+	local center = (shadow.rightArm.CFrame * CF(0, -2, 0)).Position
+	local lifted: { { model: Model, alignPos: AlignPosition, att: Attachment } } = {}
+
+	for _, model in ipairs(queryTargetsInRadius(rig, center, CONFIG.UppercutRadius)) do
+		local hum = model:FindFirstChildOfClass("Humanoid")
+		local torso = getTargetRoot(model, false)
+		if hum and torso then
+			local att = Instance.new("Attachment")
+			att.Parent = torso
+			local ap = Instance.new("AlignPosition")
+			ap.Mode = Enum.PositionAlignmentMode.OneAttachment
+			ap.Attachment0 = att
+			ap.Position = torso.Position + VT(0, 25, 0)
+			ap.MaxForce = 250000
+			ap.Responsiveness = 20
+			ap.Parent = torso
+			torso.AssemblyAngularVelocity = VT(MRANDOM(-20, 20), MRANDOM(-20, 20), MRANDOM(-20, 20))
+			applyDamage(hum, rollDamage(CONFIG.UppercutLiftDamage))
+			table.insert(lifted, { model = model, alignPos = ap, att = att })
+		end
+	end
+
+	for _ = 1, 35 do
+		if uppercutFollowUpRequested or not activeRig or not activeShadow then
+			break
+		end
+		RunService.Heartbeat:Wait()
+	end
+
+	if uppercutFollowUpRequested and activeRig and activeShadow then
+		for _, entry in ipairs(lifted) do
+			if entry.model.Parent ~= nil then
+				local root = getTargetRoot(entry.model, true)
+				local hum = entry.model:FindFirstChildOfClass("Humanoid")
+				if root and hum and hum.Health > 0 then
+					hum.PlatformStand = true
+					local _, slamPos = castRay(
+						root.Position + VT(0, 5, 0),
+						VT(0, -1, 0),
+						60,
+						{ entry.model, activeRig.character, activeShadow.model, activeShadow.effectsFolder }
+					)
+					root.CFrame = CF(slamPos)
+					applyDamage(hum, rollDamage(CONFIG.UppercutSlamDamage))
+					root.AssemblyLinearVelocity = VT(0, CONFIG.UppercutSlamVelocityY, 0)
+				end
+			end
+		end
+		playSound(217767125, activeRig.rightArm, 10, 1)
+	end
+
+	for _, entry in ipairs(lifted) do
+		if entry.alignPos.Parent ~= nil then
+			entry.alignPos:Destroy()
+		end
+		if entry.att.Parent ~= nil then
+			entry.att:Destroy()
+		end
+	end
+
+	moveSpeed = 16
+	uppercutFollowUpRequested = false
+	replayActive = false
+	activeFollowUpMove = nil
+	currentPoseName = "Idle"
+	attackActive = false
+	syncHudVisualStates()
+end
+
+local function runRoar(): ()
+	local rig = activeRig
+	local shadow = activeShadow
+	if not rig or not shadow or attackActive then
+		return
+	end
+	attackActive = true
+	rootedActive = true
+	currentPoseName = "Roar"
+	playSound(CONFIG.RoarSoundId, shadow.effectsFolder, 4, 1)
+
+	for _, model in ipairs(queryTargetsInRadius(rig, rig.rootPart.Position, CONFIG.RoarRadius)) do
+		local hum = model:FindFirstChildOfClass("Humanoid")
+		local root = getTargetRoot(model, true)
+		if hum and root then
+			applyDamage(hum, rollDamage(CONFIG.RoarDamage))
+			local dir = root.Position - rig.rootPart.Position
+			local unit = dir.Magnitude > 1e-4 and dir.Unit or VT(0, 1, 0)
+			root.AssemblyLinearVelocity = unit * CONFIG.RoarKnockbackSpeed
+		end
+	end
+
+	for _ = 1, 20 do
+		if not activeRig or not activeShadow then
+			break
+		end
+		local _, hitPos = castRay(
+			shadow.rootPart.Position,
+			VT(0, -1, 0),
+			32,
+			{ rig.character, shadow.model, shadow.effectsFolder }
+		)
+		spawnWackyEffect(shadow.effectsFolder, {
+			effectType = "Round Slash",
+			cframe = CF(hitPos) * ANGLES(0, RAD(MRANDOM(0, 360)), 0),
+			size = VT(0.15, 0.15, 0.15),
+			moveDir = VT(0, 0, 0),
+			color = C3(1, 1, 1),
+			rotSpeed = 0,
+			maxTime = 0.25,
+			startTrans = 0,
+			endTrans = 1,
+			scaleStep = VT(0.05, 0.02, 0.05),
+		})
+		RunService.Heartbeat:Wait()
+	end
+
+	rootedActive = false
+	currentPoseName = "Idle"
+	attackActive = false
+end
+
+local function runTaunt(): ()
+	local rig = activeRig
+	if not rig or attackActive then
+		return
+	end
+	attackActive = true
+	rootedActive = true
+	currentPoseName = "Taunt"
+	playSound(1535994669, rig.head, 10, 1)
+	local elapsed = 0
+	while elapsed < 1.2 and activeRig do
+		elapsed += RunService.Heartbeat:Wait()
+	end
+	rootedActive = false
+	currentPoseName = "Idle"
+	attackActive = false
+end
+
+local function handleActionPayload(payload: ActionPayload): ()
+	local actionName = payload.Action
+	local explicitEnabled = payload.Enabled
+
+	if actionName == "Primary" or actionName == "Punch" then
+		if not attackActive then
+			trackThread(task.spawn(runPunch))
+		end
+	elseif actionName == "Throw" then
+		if replayActive and attackActive and activeFollowUpMove == "Throw" then
+			throwFollowUpRequested = true
+		elseif not attackActive then
+			trackThread(task.spawn(runThrow))
+		end
+	elseif actionName == "ThrowFollowUp" then
+		if replayActive and attackActive and activeFollowUpMove == "Throw" then
+			throwFollowUpRequested = true
+		end
+	elseif actionName == "Uppercut" then
+		if replayActive and attackActive and activeFollowUpMove == "Uppercut" then
+			uppercutFollowUpRequested = true
+		elseif not attackActive then
+			trackThread(task.spawn(runUppercut))
+		end
+	elseif actionName == "UppercutFollowUp" then
+		if replayActive and attackActive and activeFollowUpMove == "Uppercut" then
+			uppercutFollowUpRequested = true
+		end
+	elseif actionName == "Roar" then
+		if not attackActive then
+			trackThread(task.spawn(runRoar))
+		end
+	elseif actionName == "Taunt" or actionName == "TakeOn" then
+		if not attackActive then
+			trackThread(task.spawn(runTaunt))
+		end
+	elseif actionName == "CombatAim" then
+		if explicitEnabled ~= nil then
+			combatAimLocked = explicitEnabled
+		else
+			combatAimLocked = not combatAimLocked
+		end
+		syncHudVisualStates()
+	elseif actionName == "ShiftLock" then
+		if explicitEnabled ~= nil then
+			setShiftLockState(explicitEnabled, false)
+		else
+			setShiftLockState(not shiftLockEnabled, false)
+		end
 	end
 end
 
-cleanupAll()
+trackConn(actionEvent.Event:Connect(function(rawPayload: unknown)
+	if type(rawPayload) == "table" then
+		local tbl = rawPayload :: { [string]: unknown }
+		if type(tbl.Action) == "string" then
+			handleActionPayload({
+				Action = tbl.Action,
+				Enabled = if type(tbl.Enabled) == "boolean" then tbl.Enabled else nil,
+			})
+		end
+	end
+end))
+
+local function bindCharacter(newChar: Model): ()
+	clearRigState()
+
+	local humInstance = newChar:WaitForChild("Humanoid", 10)
+	local rootInstance = newChar:WaitForChild("HumanoidRootPart", 10)
+	local torsoInstance = newChar:WaitForChild("Torso", 10)
+	local headInstance = newChar:WaitForChild("Head", 10)
+	local rArmInstance = newChar:WaitForChild("Right Arm", 10)
+	local lArmInstance = newChar:WaitForChild("Left Arm", 10)
+	local rLegInstance = newChar:WaitForChild("Right Leg", 10)
+	local lLegInstance = newChar:WaitForChild("Left Leg", 10)
+
+	if not (humInstance and humInstance:IsA("Humanoid")
+		and rootInstance and rootInstance:IsA("BasePart")
+		and torsoInstance and torsoInstance:IsA("BasePart")
+		and headInstance and headInstance:IsA("BasePart")
+		and rArmInstance and rArmInstance:IsA("BasePart")
+		and lArmInstance and lArmInstance:IsA("BasePart")
+		and rLegInstance and rLegInstance:IsA("BasePart")
+		and lLegInstance and lLegInstance:IsA("BasePart")) then
+		return
+	end
+
+	local rJoint = rootInstance:FindFirstChild("RootJoint")
+	local neck = torsoInstance:FindFirstChild("Neck")
+	local rSh = torsoInstance:FindFirstChild("Right Shoulder")
+	local lSh = torsoInstance:FindFirstChild("Left Shoulder")
+	local rHip = torsoInstance:FindFirstChild("Right Hip")
+	local lHip = torsoInstance:FindFirstChild("Left Hip")
+
+	if not (rJoint and rJoint:IsA("Motor6D")
+		and neck and neck:IsA("Motor6D")
+		and rSh and rSh:IsA("Motor6D")
+		and lSh and lSh:IsA("Motor6D")
+		and rHip and rHip:IsA("Motor6D")
+		and lHip and lHip:IsA("Motor6D")) then
+		return
+	end
+
+	baseRootC0 = rJoint.C0
+	baseNeckC0 = neck.C0
+	baseRightShoulderC0 = rSh.C0
+	baseLeftShoulderC0 = lSh.C0
+	baseRightHipC0 = rHip.C0
+	baseLeftHipC0 = lHip.C0
+
+	local rig: RigBundle = {
+		character = newChar,
+		humanoid = humInstance,
+		rootPart = rootInstance,
+		torso = torsoInstance,
+		head = headInstance,
+		rightArm = rArmInstance,
+		leftArm = lArmInstance,
+		rightLeg = rLegInstance,
+		leftLeg = lLegInstance,
+		rootJoint = rJoint,
+		neck = neck,
+		rightShoulder = rSh,
+		leftShoulder = lSh,
+		rightHip = rHip,
+		leftHip = lHip,
+	}
+	activeRig = rig
+
+	local shadow = setupShadow(rig)
+	activeShadow = shadow
+	if shadow then
+		shadow.model.Parent = rig.character
+		shadow.model:PivotTo(rig.rootPart.CFrame * CF(0, 6, 5))
+		lastAfterimagePos = shadow.rootPart.Position
+		lastAfterimageClock = os.clock()
+		for _, part in ipairs(shadow.ghostParts) do
+			part.Color = C3(1, 1, 1)
+			part.CanCollide = false
+			part.Material = Enum.Material.Neon
+		end
+		shadow.rootPart.Color = C3(1, 1, 1)
+		shadow.rootPart.CanCollide = false
+		shadow.rootPart.Material = Enum.Material.Neon
+		trackThread(task.spawn(playIntro, rig, shadow))
+	end
+
+	local bgm = Instance.new("Sound")
+	bgm.Name = "InternalWarBGM"
+	bgm.Looped = true
+	bgm.PlaybackSpeed = 1
+	bgm.Volume = 1.5
+	bgm.Parent = rig.character
+	table.insert(rigCleanupEntries, registerCleanup(function()
+		if bgm.Parent ~= nil then
+			bgm:Destroy()
+		end
+	end))
+
+	local customAsset = ensureExecutorSoundtrack()
+	if customAsset and #customAsset > 0 then
+		bgm.SoundId = customAsset
+		if CONFIG.PlaySong then
+			pcall(function()
+				bgm:Play()
+			end)
+		end
+	end
+
+	table.insert(rigConnections, rig.humanoid.Died:Connect(function()
+		if shiftLockEnabled then
+			setShiftLockState(false, true)
+		end
+		clearRigState()
+	end))
+
+	table.insert(rigConnections, rig.humanoid:GetPropertyChangedSignal("Jump"):Connect(function()
+		if disableJump and rig.humanoid.Jump then
+			rig.humanoid.Jump = false
+		end
+	end))
+end
+
+if LocalPlayer.Character then
+	trackThread(task.spawn(bindCharacter, LocalPlayer.Character))
+end
+
+trackConn(LocalPlayer.CharacterAdded:Connect(function(char: Model)
+	trackThread(task.spawn(bindCharacter, char))
+end))
+
+trackConn(LocalPlayer.CharacterRemoving:Connect(function(removingChar: Model)
+	if activeRig and activeRig.character == removingChar then
+		if shiftLockEnabled then
+			setShiftLockState(false, true)
+		end
+		clearRigState()
+	end
+end))
+
+local keyActions: { [Enum.KeyCode]: string } = {
+	[Enum.KeyCode.V] = "Roar",
+	[Enum.KeyCode.C] = "Throw",
+	[Enum.KeyCode.E] = "ThrowFollowUp",
+	[Enum.KeyCode.G] = "Primary",
+	[Enum.KeyCode.Z] = "Taunt",
+	[Enum.KeyCode.X] = "Uppercut",
+	[Enum.KeyCode.R] = "UppercutFollowUp",
+	[Enum.KeyCode.F] = "CombatAim",
+}
+
+trackConn(UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
+	if gameProcessed then
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.Keyboard then
+		if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
+			toggleShiftLock()
+			return
+		end
+		local actionName = keyActions[input.KeyCode]
+		if actionName then
+			fireAction(actionName)
+		end
+	end
+end))
+
+trackConn(RunService.PreRender:Connect(function(dt: number)
+	if dt ~= dt or dt <= 0 then
+		return
+	end
+	sineCounter += dt * 12
+	local rig = activeRig
+	if not rig or rig.character.Parent == nil or rig.rootPart.Parent == nil or rig.humanoid.Health <= 0 then
+		return
+	end
+
+	stepJoints(rig, dt)
+
+	if rootedActive then
+		disableJump = true
+		rig.humanoid.WalkSpeed = 0
+	else
+		disableJump = false
+		rig.humanoid.WalkSpeed = moveSpeed
+	end
+
+	local camera = workspace.CurrentCamera
+	if shiftLockEnabled and orientationConstraint and camera then
+		local look = camera.CFrame.LookVector
+		local horiz = VT(look.X, 0, look.Z)
+		if horiz.Magnitude > 1e-3 then
+			orientationConstraint.CFrame = CFrame.lookAt(Vector3.zero, horiz.Unit)
+		end
+		if not UserInputService.TouchEnabled and UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
+			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+		end
+	end
+
+	local shadow = activeShadow
+	if shadow and shadow.rootPart.Parent ~= nil then
+		if not attackActive then
+			local bob = 0.25 * COS(sineCounter / 12)
+			shadow.rootPart.CFrame = shadow.rootPart.CFrame:Lerp(rig.rootPart.CFrame * CF(0, 6 + bob, 5), 0.12)
+		end
+		local alpha = math.clamp(auraAlpha + 0.15 * SIN(sineCounter / 12) - 0.85, 0, 0.9)
+		for _, part in ipairs(shadow.ghostParts) do
+			if part.Parent ~= nil then
+				part.Transparency = alpha
+			end
+		end
+
+		if not attackActive then
+			local now = os.clock()
+			local currentPos = shadow.rootPart.Position
+			local prevPos = lastAfterimagePos
+			if not prevPos then
+				lastAfterimagePos = currentPos
+				lastAfterimageClock = now
+			elseif (currentPos - prevPos).Magnitude >= CONFIG.AfterimageStepDistance
+				and (now - lastAfterimageClock) >= CONFIG.AfterimageMinInterval then
+				lastAfterimagePos = currentPos
+				lastAfterimageClock = now
+				spawnShadowAfterimage(shadow)
+			end
+		end
+	end
+end))
+
+trackConn(screenGui.Destroying:Connect(function()
+	teardownAll()
+end))
