@@ -54,7 +54,7 @@ end
 
 local CONFIG = {
 	ShiftLockCameraOffset = Vector3.new(1.65, 0, 0),
-	ActionDebounce = 0.18,
+	ActionDebounce = 0.14,
 	ShiftLockResponsiveness = 25,
 	ShiftLockMaxTorque = 100000,
 	DefaultWalkSpeed = 16,
@@ -65,8 +65,7 @@ local CONFIG = {
 	AfterimageLifetime = 0.28,
 	CombatAimLockRadius = 90,
 	PunchRadius = 15,
-	PunchDamage = { Min = 15, Max = 25 } :: DamageRange,
-	PunchKnockbackSpeed = 110,
+	PunchTickDamage = { Min = 1, Max = 1 } :: DamageRange,
 	ThrowRockRadius = 22,
 	ThrowRockDamage = { Min = 10, Max = 15 } :: DamageRange,
 	ThrowRockKnockbackSpeed = 70,
@@ -81,6 +80,11 @@ local CONFIG = {
 	SoundtrackUrl = "https://github.com/gObl00x/Soundtracks/raw/refs/heads/main/Internal.mp3",
 	PlaySong = true,
 	RoarSoundId = 528589078,
+	ThrowImpactSoundId = 174580476,
+	UppercutSlamSoundId = 217767125,
+	UppercutFinishSoundId = 1535994137,
+	RoarAfterSoundId = 1535995263,
+	TauntSoundId = 1535994669,
 }
 
 type CleanupEntry = {
@@ -147,26 +151,6 @@ end
 local function trackThread(co: thread): thread
 	table.insert(threads, co)
 	return co
-end
-
-local function teardownAll(): ()
-	for i = #connections, 1, -1 do
-		local c = connections[i]
-		if c.Connected then
-			c:Disconnect()
-		end
-	end
-	table.clear(connections)
-
-	for i = #threads, 1, -1 do
-		local t = threads[i]
-		if coroutine.status(t) ~= "dead" then
-			pcall(coroutine.close, t)
-		end
-	end
-	table.clear(threads)
-
-	flushCleanupEntries(cleanupEntries)
 end
 
 type RigBundle = {
@@ -241,7 +225,7 @@ local introSavedJumpHeight: number? = nil
 local disableJump = false
 local moveSpeed = math.clamp(CONFIG.DefaultWalkSpeed, 0, CONFIG.MaxWalkSpeed)
 local sineCounter = 0
-local auraAlpha = 1.32
+local spiritAlpha = 0.55
 local activeEffectsCount = 0
 local combatAimLocked = false
 local throwFollowUpRequested = false
@@ -272,6 +256,25 @@ local baseRightHipC0 = CF(1, -1, 0) * ANGLES(RAD(0), RAD(90), RAD(0))
 local baseLeftHipC0 = CF(-1, -1, 0) * ANGLES(RAD(0), RAD(-90), RAD(0))
 
 local lastActionTime: { [string]: number } = {}
+local statusLabelRef: TextLabel? = nil
+
+local function updateHudStatus(): ()
+	local label = statusLabelRef
+	if not label or label.Parent == nil then
+		return
+	end
+	local aimMode = if shiftLockEnabled then "ShiftLock" elseif combatAimLocked then "LockOn" else "Center"
+	local followUpText = if activeFollowUpMove == "Throw"
+		then " | [E] Fling Debris"
+		elseif activeFollowUpMove == "Uppercut" then " | [R] Slam"
+		else ""
+	label.Text = string.format(
+		"INTERNAL WAR | Pose: %s | Aim: %s%s | [Z] Punch [E] Throw [R] Uppercut [T] Roar [Y] Taunt",
+		currentPoseName,
+		aimMode,
+		followUpText
+	)
+end
 
 local function canTriggerDebounced(actionName: string): boolean
 	local now = os.clock()
@@ -397,6 +400,7 @@ local function clearRigState(): ()
 	originalCameraOffset = nil
 	activeRig = nil
 	activeShadow = nil
+	statusLabelRef = nil
 	activeEffectsCount = 0
 	attackActive = false
 	replayActive = false
@@ -435,6 +439,7 @@ local function disableShiftLock(): ()
 	end
 	originalAutoRotate = nil
 	originalCameraOffset = nil
+	updateHudStatus()
 end
 
 local function enableShiftLock(): ()
@@ -469,6 +474,7 @@ local function enableShiftLock(): ()
 	if not UserInputService.TouchEnabled then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 	end
+	updateHudStatus()
 end
 
 local function toggleShiftLock(): ()
@@ -477,6 +483,52 @@ local function toggleShiftLock(): ()
 	else
 		enableShiftLock()
 	end
+end
+
+local function mountStatusGui(rig: RigBundle): ()
+	local playerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if not playerGui then
+		return
+	end
+
+	local existing = playerGui:FindFirstChild("InternalWarHUD")
+	if existing then
+		existing:Destroy()
+	end
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "InternalWarHUD"
+	gui.ResetOnSpawn = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Parent = playerGui
+
+	local banner = Instance.new("TextLabel")
+	banner.Name = "StatusBanner"
+	banner.Size = UDim2.new(0, 620, 0, 28)
+	banner.Position = UDim2.new(0.5, -310, 0, 12)
+	banner.BackgroundColor3 = Color3.fromRGB(11, 14, 19)
+	banner.BackgroundTransparency = 0.25
+	banner.TextColor3 = Color3.fromRGB(255, 255, 255)
+	banner.Font = Enum.Font.Code
+	banner.TextSize = 13
+	banner.TextTruncate = Enum.TextTruncate.AtEnd
+	banner.Parent = gui
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 6)
+	corner.Parent = banner
+
+	statusLabelRef = banner
+	updateHudStatus()
+
+	registerRigCleanup(function()
+		if statusLabelRef == banner then
+			statusLabelRef = nil
+		end
+		if gui.Parent ~= nil then
+			gui:Destroy()
+		end
+	end)
 end
 
 local function resolveCustomAsset(filePath: string): string?
@@ -578,8 +630,23 @@ local function getTargetRoot(model: Model, preferRootPart: boolean): BasePart?
 	return nil
 end
 
-local function getAimWorldPosition(rig: RigBundle): Vector3
-	if combatAimLocked then
+local function getAimWorldPosition(rig: RigBundle, allowLockOn: boolean): Vector3
+	local camera = workspace.CurrentCamera
+	local ignoreList: { Instance } = { rig.character }
+	if activeShadow then
+		table.insert(ignoreList, activeShadow.model)
+		table.insert(ignoreList, activeShadow.effectsFolder)
+	end
+
+	-- When ShiftLock is active, aim strictly along the center-camera look vector where the player looks.
+	if shiftLockEnabled and camera then
+		local vp = camera.ViewportSize
+		local ray = camera:ViewportPointToRay(vp.X * 0.5, vp.Y * 0.5, 0)
+		local _, hitPos = castRay(ray.Origin, ray.Direction, 500, ignoreList)
+		return hitPos
+	end
+
+	if allowLockOn and combatAimLocked then
 		local candidates = queryTargetsInRadius(rig, rig.rootPart.Position, CONFIG.CombatAimLockRadius)
 		local bestPos: Vector3? = nil
 		local bestDist = math.huge
@@ -598,15 +665,9 @@ local function getAimWorldPosition(rig: RigBundle): Vector3
 		end
 	end
 
-	local camera = workspace.CurrentCamera
 	if camera then
 		local vp = camera.ViewportSize
 		local ray = camera:ViewportPointToRay(vp.X * 0.5, vp.Y * 0.5, 0)
-		local ignoreList: { Instance } = { rig.character }
-		if activeShadow then
-			table.insert(ignoreList, activeShadow.model)
-			table.insert(ignoreList, activeShadow.effectsFolder)
-		end
 		local _, hitPos = castRay(ray.Origin, ray.Direction, 500, ignoreList)
 		return hitPos
 	end
@@ -653,6 +714,84 @@ local function playSound(soundId: number, parent: Instance, volume: number, spee
 
 	sound:Play()
 	Debris:AddItem(sound, 6)
+end
+
+local function attachFacialShadow(rig: RigBundle): () -> ()
+	local gradientParts: { Part } = {}
+	local headMesh = rig.head:FindFirstChildOfClass("SpecialMesh")
+
+	for i = 1, 16 do
+		local part = Instance.new("Part")
+		part.Name = "FaceGradient"
+		part.Material = Enum.Material.Fabric
+		part.Color = C3(0, 0, 0)
+		part.Transparency = (i - 1) / 16.2
+		part.Size = VT(1.01, 0.65, 1.01)
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CanQuery = false
+		part.Massless = true
+		part.Parent = rig.head
+
+		if headMesh then
+			local meshClone = headMesh:Clone()
+			meshClone.Parent = part
+		end
+
+		local weld = Instance.new("Weld")
+		weld.Part0 = rig.head
+		weld.Part1 = part
+		weld.C0 = CF(0, 0.45 - (i - 1) / 25, 0)
+		weld.C1 = CF()
+		weld.Parent = part
+
+		table.insert(gradientParts, part)
+	end
+
+	local cleaned = false
+	local cleanupFn: () -> () = function()
+		if cleaned then
+			return
+		end
+		cleaned = true
+		for _, p in ipairs(gradientParts) do
+			if p.Parent ~= nil then
+				p:Destroy()
+			end
+		end
+		table.clear(gradientParts)
+	end
+
+	local entry = registerRigCleanup(cleanupFn)
+	return function()
+		releaseCleanup(entry, true)
+	end
+end
+
+local function weldParts(part0: BasePart, part1: BasePart, c0: CFrame, c1: CFrame): () -> ()
+	local weld = Instance.new("Weld")
+	weld.Name = "ShadowThrowArmWeld"
+	weld.Part0 = part0
+	weld.Part1 = part1
+	weld.C0 = c0
+	weld.C1 = c1
+	weld.Parent = part0
+
+	local cleaned = false
+	local cleanupFn: () -> () = function()
+		if cleaned then
+			return
+		end
+		cleaned = true
+		if weld.Parent ~= nil then
+			weld:Destroy()
+		end
+	end
+
+	local entry = registerRigCleanup(cleanupFn)
+	return function()
+		releaseCleanup(entry, true)
+	end
 end
 
 local function spawnWackyEffect(parent: Instance, spec: EffectSpec): ()
@@ -774,7 +913,7 @@ local function spawnShadowAfterimage(shadow: ShadowBundle): ()
 			ghost.Color = C3(1, 1, 1)
 			ghost.Size = srcPart.Size
 			ghost.CFrame = srcPart.CFrame
-			ghost.Transparency = 0.45
+			ghost.Transparency = 0.5
 			ghost.Parent = shadow.effectsFolder
 			table.insert(ghosts, ghost)
 		end
@@ -814,7 +953,7 @@ local function spawnShadowAfterimage(shadow: ShadowBundle): ()
 			local alpha = math.clamp(elapsed / life, 0, 1)
 			for _, g in ipairs(ghosts) do
 				if g.Parent ~= nil then
-					g.Transparency = 0.45 + alpha * 0.55
+					g.Transparency = 0.5 + alpha * 0.5
 				end
 			end
 		end
@@ -838,11 +977,37 @@ local function trySpawnAttackAfterimage(shadow: ShadowBundle, lastPos: Vector3?,
 	return lastPos, lastClock
 end
 
-local function sanitizeShadowClone(clone: Model): ()
+local function sanitizeAndStyleShadow(clone: Model, hrp: BasePart, ghostParts: { BasePart }): ()
 	for _, desc in ipairs(clone:GetDescendants()) do
-		if desc:IsA("BaseScript") or desc:IsA("Accessory") or desc:IsA("Tool") or desc:IsA("ForceField") then
+		if desc:IsA("BaseScript")
+			or desc:IsA("Accessory")
+			or desc:IsA("Tool")
+			or desc:IsA("ForceField")
+			or desc:IsA("Decal")
+			or desc:IsA("Texture")
+			or desc:IsA("SurfaceAppearance")
+			or desc:IsA("CharacterMesh") then
 			desc:Destroy()
+		elseif desc:IsA("BasePart") then
+			desc.Color = C3(1, 1, 1)
+			desc.Material = Enum.Material.Neon
+			desc.CanCollide = false
+			desc.CanTouch = false
+			desc.CanQuery = false
+			desc.CastShadow = false
 		end
+	end
+
+	hrp.Color = C3(1, 1, 1)
+	hrp.Material = Enum.Material.Neon
+	hrp.Transparency = 1
+	hrp.CanCollide = false
+
+	for _, part in ipairs(ghostParts) do
+		part.Color = C3(1, 1, 1)
+		part.Material = Enum.Material.Neon
+		part.Transparency = spiritAlpha
+		part.CanCollide = false
 	end
 end
 
@@ -855,7 +1020,6 @@ local function setupShadow(rig: RigBundle): ShadowBundle?
 		return nil
 	end
 
-	sanitizeShadowClone(clone)
 	clone.Name = LocalPlayer.Name .. "'s War"
 	clone.Parent = nil
 	registerRigCleanup(function()
@@ -919,11 +1083,24 @@ local function setupShadow(rig: RigBundle): ShadowBundle?
 	rHip.C1 = CF(0.5 * SHADOW_SCALE, SHADOW_SCALE, 0) * ANGLES(RAD(0), RAD(90), RAD(0))
 	lHip.C1 = CF(-0.5 * SHADOW_SCALE, SHADOW_SCALE, 0) * ANGLES(RAD(0), RAD(-90), RAD(0))
 
+	-- Re-parent shadow joints onto the rig's RootPart and Torso as in the original script.
+	rJoint.Part0 = rig.rootPart
+	rJoint.Part1 = torso
 	rJoint.Parent = rig.rootPart
+	neck.Part0 = torso
+	neck.Part1 = head
 	neck.Parent = rig.torso
+	rSh.Part0 = torso
+	rSh.Part1 = rArm
 	rSh.Parent = rig.torso
+	lSh.Part0 = torso
+	lSh.Part1 = lArm
 	lSh.Parent = rig.torso
+	rHip.Part0 = torso
+	rHip.Part1 = rLeg
 	rHip.Parent = rig.torso
+	lHip.Part0 = torso
+	lHip.Part1 = lLeg
 	lHip.Parent = rig.torso
 	hrp.Anchored = true
 	clone.PrimaryPart = hrp
@@ -936,6 +1113,9 @@ local function setupShadow(rig: RigBundle): ShadowBundle?
 			effectsFolder:Destroy()
 		end
 	end)
+
+	local ghostParts: { BasePart } = { torso, head, rArm, lArm, rLeg, lLeg }
+	sanitizeAndStyleShadow(clone, hrp, ghostParts)
 
 	return {
 		model = clone,
@@ -953,7 +1133,7 @@ local function setupShadow(rig: RigBundle): ShadowBundle?
 		rightHip = rHip,
 		leftHip = lHip,
 		effectsFolder = effectsFolder,
-		ghostParts = { torso, head, rArm, lArm, rLeg, lLeg },
+		ghostParts = ghostParts,
 	}
 end
 
@@ -983,6 +1163,7 @@ local function playIntro(rig: RigBundle, shadow: ShadowBundle): ()
 	introSavedJumpPower = rig.humanoid.JumpPower
 	introSavedJumpHeight = rig.humanoid.JumpHeight
 	currentPoseName = "Intro"
+	updateHudStatus()
 	enforceIntroLock(rig)
 
 	playSound(CONFIG.RoarSoundId, shadow.effectsFolder, 4, 1)
@@ -1022,6 +1203,7 @@ local function playIntro(rig: RigBundle, shadow: ShadowBundle): ()
 	rootedActive = false
 	attackActive = false
 	currentPoseName = "Idle"
+	updateHudStatus()
 end
 
 local function stepJoints(rig: RigBundle, dt: number): ()
@@ -1083,6 +1265,85 @@ local function stepJoints(rig: RigBundle, dt: number): ()
 	rig.leftHip.C0 = rig.leftHip.C0:Lerp(targetLHip, alpha)
 end
 
+local function runRoarWithTargets(presetTargets: { Model }?): ()
+	local rig = activeRig
+	local shadow = activeShadow
+	if not rig or not shadow then
+		return
+	end
+	attackActive = true
+	rootedActive = true
+	currentPoseName = "Roar"
+	updateHudStatus()
+	playSound(CONFIG.RoarSoundId, shadow.effectsFolder, 4, 1)
+
+	local targets = presetTargets or queryTargetsInRadius(rig, rig.rootPart.Position, CONFIG.RoarRadius)
+	for _, model in ipairs(targets) do
+		if model.Parent ~= nil then
+			local hum = model:FindFirstChildOfClass("Humanoid")
+			local root = getTargetRoot(model, true)
+			if hum and root then
+				applyDamage(hum, rollDamage(CONFIG.RoarDamage))
+				local dir = root.Position - rig.rootPart.Position
+				local unit = dir.Magnitude > 1e-4 and dir.Unit or VT(0, 1, 0)
+				root.AssemblyLinearVelocity = unit * CONFIG.RoarKnockbackSpeed
+			end
+		end
+	end
+
+	for _ = 1, 20 do
+		if not activeRig or not activeShadow then
+			break
+		end
+		local hitFloor, hitPos = castRay(
+			shadow.rootPart.Position,
+			VT(0, -1, 0),
+			32,
+			{ rig.character, shadow.model, shadow.effectsFolder }
+		)
+		if hitFloor then
+			spawnWackyEffect(shadow.effectsFolder, {
+				effectType = "Block",
+				cframe = CF(hitPos) * ANGLES(RAD(MRANDOM(-360, 360)), RAD(MRANDOM(-360, 360)), RAD(MRANDOM(-360, 360))),
+				size = VT(1, 1, 1) * (MRANDOM(7, 15) / 10),
+				moveDir = VT(MRANDOM(-60, 60) / 60, MRANDOM(15, 60) / 60, MRANDOM(-60, 60) / 60),
+				color = hitFloor.Color,
+				rotSpeed = 10,
+				maxTime = 0.45,
+				startTrans = 0,
+				endTrans = 1,
+				scaleStep = VT(-0.02, -0.02, -0.02),
+			})
+		end
+		spawnWackyEffect(shadow.effectsFolder, {
+			effectType = "Round Slash",
+			cframe = CF(hitPos) * ANGLES(0, RAD(MRANDOM(0, 360)), 0),
+			size = VT(0.15, 0.15, 0.15),
+			moveDir = VT(0, 0, 0),
+			color = C3(1, 1, 1),
+			rotSpeed = 0,
+			maxTime = 0.25,
+			startTrans = 0,
+			endTrans = 1,
+			scaleStep = VT(0.05, 0.02, 0.05),
+		})
+		RunService.Heartbeat:Wait()
+	end
+
+	if presetTargets and activeRig and activeShadow then
+		playSound(CONFIG.RoarAfterSoundId, activeRig.head, 10, 1)
+		local elapsed = 0
+		while elapsed < 1.1 and activeRig do
+			elapsed += RunService.Heartbeat:Wait()
+		end
+	end
+
+	rootedActive = false
+	currentPoseName = "Idle"
+	attackActive = false
+	updateHudStatus()
+end
+
 local function runPunch(): ()
 	local rig = activeRig
 	local shadow = activeShadow
@@ -1090,7 +1351,9 @@ local function runPunch(): ()
 		return
 	end
 	attackActive = true
+	rootedActive = false
 	currentPoseName = "Punch"
+	updateHudStatus()
 	setMoveSpeed(12)
 	playSound(588693579, shadow.rightArm, 6, MRANDOM(8, 12) / 10)
 
@@ -1118,6 +1381,7 @@ local function runPunch(): ()
 		RunService.Heartbeat:Wait()
 	end
 
+	local hitModels: { Model } = {}
 	if activeRig and activeShadow then
 		local center = (activeShadow.rightArm.CFrame * CF(0, -2, 0)).Position
 		local targets = queryTargetsInRadius(activeRig, center, CONFIG.PunchRadius)
@@ -1125,18 +1389,40 @@ local function runPunch(): ()
 			local hum = model:FindFirstChildOfClass("Humanoid")
 			local torso = getTargetRoot(model, false)
 			if hum and torso then
-				playSound(260430117, torso, 3, MRANDOM(8, 12) / 10)
-				applyDamage(hum, rollDamage(CONFIG.PunchDamage))
-				local dir = torso.Position - activeRig.rootPart.Position
-				local unit = dir.Magnitude > 1e-4 and dir.Unit or VT(0, 1, 0)
-				torso.AssemblyLinearVelocity = unit * CONFIG.PunchKnockbackSpeed
+				table.insert(hitModels, model)
+				trackThread(task.spawn(function()
+					playSound(260430117, torso, 3, MRANDOM(8, 12) / 10)
+					local prevAnchored = torso.Anchored
+					local lockedCf = torso.CFrame
+					torso.Anchored = true
+					for _ = 1, 25 do
+						if hum.Health <= 0 or torso.Parent == nil then
+							break
+						end
+						applyDamage(hum, rollDamage(CONFIG.PunchTickDamage))
+						torso.CFrame = lockedCf * CF(MRANDOM(-2, 2) / 10, MRANDOM(-2, 2) / 10, MRANDOM(-2, 2) / 10)
+						RunService.Heartbeat:Wait()
+					end
+					if torso.Parent ~= nil then
+						torso.Anchored = prevAnchored
+					end
+				end))
 			end
 		end
 	end
 
 	setMoveSpeed(CONFIG.DefaultWalkSpeed)
+
+	-- Chain straight into Roar(HITS) when targets were hit by Punch, matching Internal War.lua.txt.
+	if #hitModels > 0 and activeRig and activeShadow then
+		attackActive = false
+		runRoarWithTargets(hitModels)
+		return
+	end
+
 	currentPoseName = "Idle"
 	attackActive = false
+	updateHudStatus()
 end
 
 local function runThrow(): ()
@@ -1149,9 +1435,11 @@ local function runThrow(): ()
 	replayActive = true
 	activeFollowUpMove = "Throw"
 	currentPoseName = "Throw"
+	updateHudStatus()
 	throwFollowUpRequested = false
 
-	local aimPos = getAimWorldPosition(rig)
+	local unweldArm = weldParts(shadow.rightArm, shadow.torso, CF(0, 0, 0), CF(0, 0, 0))
+	local aimPos = getAimWorldPosition(rig, true)
 	local elevatedOrigin = shadow.rootPart.Position + VT(0, 50, 0)
 	rig.humanoid.PlatformStand = true
 	rig.rootPart.Anchored = true
@@ -1163,13 +1451,15 @@ local function runThrow(): ()
 		if not activeRig or not activeShadow then
 			break
 		end
-		aimPos = getAimWorldPosition(activeRig)
+		aimPos = getAimWorldPosition(activeRig, true)
 		local lookTarget = VT(aimPos.X, elevatedOrigin.Y, aimPos.Z)
 		shadow.rootPart.CFrame = CFrame.lookAt(elevatedOrigin, lookTarget)
 		rig.rootPart.CFrame = shadow.rootPart.CFrame * CF(0, -1, -2)
 		throwGhostPos, throwGhostClock = trySpawnAttackAfterimage(shadow, throwGhostPos, throwGhostClock)
 		RunService.Heartbeat:Wait()
 	end
+
+	local removeFacialShadow: (() -> ())? = nil
 
 	if activeRig and activeShadow then
 		rig.rootPart.CFrame = CFrame.lookAt((activeShadow.rightArm.CFrame * CF(0, -3, 0)).Position, aimPos)
@@ -1199,6 +1489,9 @@ local function runThrow(): ()
 		end
 
 		if hitFloor and activeRig and activeShadow then
+			removeFacialShadow = attachFacialShadow(activeRig)
+			playSound(765590102, activeRig.torso, 2, MRANDOM(8, 12) / 10)
+
 			local rockCount = MRANDOM(8, 13)
 			local rocks: { Part } = {}
 			local hoverTargets: { CFrame } = {}
@@ -1219,7 +1512,7 @@ local function runThrow(): ()
 				table.insert(hoverTargets, CF(spawnCf.Position + VT(0, MRANDOM(8, 14), 0)))
 			end
 
-			for _ = 1, 35 do
+			for _ = 1, 50 do
 				if throwFollowUpRequested or not activeRig or not activeShadow then
 					break
 				end
@@ -1232,13 +1525,14 @@ local function runThrow(): ()
 			end
 
 			if throwFollowUpRequested and activeRig and activeShadow then
-				local flingTarget = getAimWorldPosition(activeRig)
+				-- Aim debris along ShiftLock look ray when ShiftLock is active, or normal aim otherwise.
+				local flingTarget = getAimWorldPosition(activeRig, true)
 				for _, rock in ipairs(rocks) do
 					if rock.Parent ~= nil then
 						local dir = flingTarget - rock.Position
 						local unit = dir.Magnitude > 1e-4 and dir.Unit or VT(0, -1, 0)
 						rock.CFrame = CFrame.lookAt(rock.Position, rock.Position + unit)
-						for _ = 1, 45 do
+						for _ = 1, 55 do
 							if rock.Parent == nil then
 								break
 							end
@@ -1264,17 +1558,18 @@ local function runThrow(): ()
 									torso.AssemblyLinearVelocity = unit * CONFIG.ThrowRockKnockbackSpeed
 								end
 							end
+							playSound(CONFIG.ThrowImpactSoundId, activeShadow.effectsFolder, 3, 1)
 							spawnWackyEffect(activeShadow.effectsFolder, {
-								effectType = "Ring",
+								effectType = "Sphere",
 								cframe = rock.CFrame,
-								size = VT(1, 1, 0.2),
+								size = rock.Size,
 								moveDir = VT(0, 0, 0),
 								color = C3(1, 1, 1),
 								rotSpeed = 0,
 								maxTime = 0.25,
-								startTrans = 0,
+								startTrans = 0.2,
 								endTrans = 1,
-								scaleStep = VT(1.2, 1.2, 0),
+								scaleStep = VT(1.5, 1.5, 1.5),
 							})
 							rock:Destroy()
 						end
@@ -1292,6 +1587,10 @@ local function runThrow(): ()
 		end
 	end
 
+	unweldArm()
+	if removeFacialShadow then
+		removeFacialShadow()
+	end
 	if activeRig then
 		activeRig.humanoid.PlatformStand = false
 		activeRig.rootPart.Anchored = false
@@ -1301,6 +1600,7 @@ local function runThrow(): ()
 	activeFollowUpMove = nil
 	currentPoseName = "Idle"
 	attackActive = false
+	updateHudStatus()
 end
 
 local function runUppercut(): ()
@@ -1313,6 +1613,7 @@ local function runUppercut(): ()
 	replayActive = true
 	activeFollowUpMove = "Uppercut"
 	currentPoseName = "Uppercut"
+	updateHudStatus()
 	uppercutFollowUpRequested = false
 	setMoveSpeed(12)
 	playSound(588693579, shadow.rightArm, 6, MRANDOM(8, 12) / 10)
@@ -1340,38 +1641,56 @@ local function runUppercut(): ()
 		end
 	end
 
-	for _ = 1, 35 do
-		if uppercutFollowUpRequested or not activeRig or not activeShadow then
+	local removeFacialShadow = attachFacialShadow(rig)
+	local slamCount = 0
+
+	for _ = 1, 55 do
+		if not activeRig or not activeShadow then
 			break
 		end
-		RunService.Heartbeat:Wait()
-	end
-
-	if uppercutFollowUpRequested and activeRig and activeShadow then
-		for _, entry in ipairs(lifted) do
-			if entry.model.Parent ~= nil then
-				local root = getTargetRoot(entry.model, true)
-				local hum = entry.model:FindFirstChildOfClass("Humanoid")
-				if root and hum and hum.Health > 0 then
-					hum.PlatformStand = true
-					local _, slamPos = castRay(
-						root.Position + VT(0, 5, 0),
-						VT(0, -1, 0),
-						60,
-						{ entry.model, activeRig.character, activeShadow.model, activeShadow.effectsFolder }
-					)
-					root.CFrame = CF(slamPos)
-					applyDamage(hum, rollDamage(CONFIG.UppercutSlamDamage))
-					root.AssemblyLinearVelocity = VT(0, CONFIG.UppercutSlamVelocityY, 0)
-					task.delay(0.45, function()
-						if hum.Parent ~= nil and hum.Health > 0 then
-							hum.PlatformStand = false
+		if uppercutFollowUpRequested then
+			uppercutFollowUpRequested = false
+			slamCount += 1
+			for _, entry in ipairs(lifted) do
+				if entry.model.Parent ~= nil then
+					local root = getTargetRoot(entry.model, true)
+					local hum = entry.model:FindFirstChildOfClass("Humanoid")
+					if root and hum and hum.Health > 0 then
+						hum.PlatformStand = true
+						local hitFloor, slamPos = castRay(
+							root.Position + VT(0, 5, 0),
+							VT(0, -1, 0),
+							60,
+							{ entry.model, activeRig.character, activeShadow.model, activeShadow.effectsFolder }
+						)
+						root.CFrame = CF(slamPos)
+						applyDamage(hum, rollDamage(CONFIG.UppercutSlamDamage))
+						root.AssemblyLinearVelocity = VT(0, CONFIG.UppercutSlamVelocityY, 0)
+						if hitFloor then
+							spawnWackyEffect(activeShadow.effectsFolder, {
+								effectType = "Block",
+								cframe = CF(slamPos) * ANGLES(RAD(MRANDOM(-360, 360)), RAD(MRANDOM(-360, 360)), RAD(MRANDOM(-360, 360))),
+								size = VT(1, 1, 1) * 1.2,
+								moveDir = VT(MRANDOM(-30, 30) / 30, MRANDOM(10, 30) / 30, MRANDOM(-30, 30) / 30),
+								color = hitFloor.Color,
+								rotSpeed = 12,
+								maxTime = 0.35,
+								startTrans = 0,
+								endTrans = 1,
+								scaleStep = VT(-0.02, -0.02, -0.02),
+							})
 						end
-					end)
+						task.delay(0.45, function()
+							if hum.Parent ~= nil and hum.Health > 0 then
+								hum.PlatformStand = false
+							end
+						end)
+					end
 				end
 			end
+			playSound(CONFIG.UppercutSlamSoundId, activeRig.rightArm, 10, 1)
 		end
-		playSound(217767125, activeRig.rightArm, 10, 1)
+		RunService.Heartbeat:Wait()
 	end
 
 	for _, entry in ipairs(lifted) do
@@ -1383,64 +1702,29 @@ local function runUppercut(): ()
 		end
 	end
 
+	if slamCount > 4 and activeRig then
+		playSound(CONFIG.UppercutFinishSoundId, activeRig.head, 10, 1)
+		local elapsed = 0
+		while elapsed < 1.2 and activeRig do
+			elapsed += RunService.Heartbeat:Wait()
+		end
+	end
+
+	removeFacialShadow()
 	setMoveSpeed(CONFIG.DefaultWalkSpeed)
 	uppercutFollowUpRequested = false
 	replayActive = false
 	activeFollowUpMove = nil
 	currentPoseName = "Idle"
 	attackActive = false
+	updateHudStatus()
 end
 
 local function runRoar(): ()
-	local rig = activeRig
-	local shadow = activeShadow
-	if not rig or not shadow or attackActive then
+	if attackActive then
 		return
 	end
-	attackActive = true
-	rootedActive = true
-	currentPoseName = "Roar"
-	playSound(CONFIG.RoarSoundId, shadow.effectsFolder, 4, 1)
-
-	for _, model in ipairs(queryTargetsInRadius(rig, rig.rootPart.Position, CONFIG.RoarRadius)) do
-		local hum = model:FindFirstChildOfClass("Humanoid")
-		local root = getTargetRoot(model, true)
-		if hum and root then
-			applyDamage(hum, rollDamage(CONFIG.RoarDamage))
-			local dir = root.Position - rig.rootPart.Position
-			local unit = dir.Magnitude > 1e-4 and dir.Unit or VT(0, 1, 0)
-			root.AssemblyLinearVelocity = unit * CONFIG.RoarKnockbackSpeed
-		end
-	end
-
-	for _ = 1, 20 do
-		if not activeRig or not activeShadow then
-			break
-		end
-		local _, hitPos = castRay(
-			shadow.rootPart.Position,
-			VT(0, -1, 0),
-			32,
-			{ rig.character, shadow.model, shadow.effectsFolder }
-		)
-		spawnWackyEffect(shadow.effectsFolder, {
-			effectType = "Round Slash",
-			cframe = CF(hitPos) * ANGLES(0, RAD(MRANDOM(0, 360)), 0),
-			size = VT(0.15, 0.15, 0.15),
-			moveDir = VT(0, 0, 0),
-			color = C3(1, 1, 1),
-			rotSpeed = 0,
-			maxTime = 0.25,
-			startTrans = 0,
-			endTrans = 1,
-			scaleStep = VT(0.05, 0.02, 0.05),
-		})
-		RunService.Heartbeat:Wait()
-	end
-
-	rootedActive = false
-	currentPoseName = "Idle"
-	attackActive = false
+	runRoarWithTargets(nil)
 end
 
 local function runTaunt(): ()
@@ -1451,7 +1735,8 @@ local function runTaunt(): ()
 	attackActive = true
 	rootedActive = true
 	currentPoseName = "Taunt"
-	playSound(1535994669, rig.head, 10, 1)
+	updateHudStatus()
+	playSound(CONFIG.TauntSoundId, rig.head, 10, 1)
 	local elapsed = 0
 	while elapsed < 1.2 and activeRig do
 		elapsed += RunService.Heartbeat:Wait()
@@ -1459,6 +1744,7 @@ local function runTaunt(): ()
 	rootedActive = false
 	currentPoseName = "Idle"
 	attackActive = false
+	updateHudStatus()
 end
 
 local function triggerAction(actionName: string): ()
@@ -1476,19 +1762,11 @@ local function triggerAction(actionName: string): ()
 		elseif not attackActive then
 			trackThread(task.spawn(runThrow))
 		end
-	elseif actionName == "ThrowFollowUp" then
-		if replayActive and attackActive and activeFollowUpMove == "Throw" then
-			throwFollowUpRequested = true
-		end
 	elseif actionName == "Uppercut" then
 		if replayActive and attackActive and activeFollowUpMove == "Uppercut" then
 			uppercutFollowUpRequested = true
 		elseif not attackActive then
 			trackThread(task.spawn(runUppercut))
-		end
-	elseif actionName == "UppercutFollowUp" then
-		if replayActive and attackActive and activeFollowUpMove == "Uppercut" then
-			uppercutFollowUpRequested = true
 		end
 	elseif actionName == "Roar" then
 		if not attackActive then
@@ -1500,6 +1778,7 @@ local function triggerAction(actionName: string): ()
 		end
 	elseif actionName == "CombatAim" then
 		combatAimLocked = not combatAimLocked
+		updateHudStatus()
 	end
 end
 
@@ -1571,6 +1850,7 @@ local function bindCharacter(newChar: Model): ()
 		leftHip = lHip,
 	}
 	activeRig = rig
+	mountStatusGui(rig)
 
 	local shadow = setupShadow(rig)
 	activeShadow = shadow
@@ -1579,14 +1859,6 @@ local function bindCharacter(newChar: Model): ()
 		shadow.model:PivotTo(rig.rootPart.CFrame * CF(0, 6, 5))
 		lastAfterimagePos = shadow.rootPart.Position
 		lastAfterimageClock = os.clock()
-		for _, part in ipairs(shadow.ghostParts) do
-			part.Color = C3(1, 1, 1)
-			part.CanCollide = false
-			part.Material = Enum.Material.Neon
-		end
-		shadow.rootPart.Color = C3(1, 1, 1)
-		shadow.rootPart.CanCollide = false
-		shadow.rootPart.Material = Enum.Material.Neon
 		trackThread(task.spawn(playIntro, rig, shadow))
 	end
 
@@ -1656,13 +1928,11 @@ trackConn(LocalPlayer.CharacterRemoving:Connect(function(removingChar: Model)
 end))
 
 local keyActions: { [Enum.KeyCode]: string } = {
-	[Enum.KeyCode.V] = "Roar",
-	[Enum.KeyCode.C] = "Throw",
-	[Enum.KeyCode.E] = "ThrowFollowUp",
-	[Enum.KeyCode.G] = "Primary",
-	[Enum.KeyCode.Z] = "Taunt",
-	[Enum.KeyCode.X] = "Uppercut",
-	[Enum.KeyCode.R] = "UppercutFollowUp",
+	[Enum.KeyCode.Z] = "Primary",
+	[Enum.KeyCode.E] = "Throw",
+	[Enum.KeyCode.R] = "Uppercut",
+	[Enum.KeyCode.T] = "Roar",
+	[Enum.KeyCode.Y] = "Taunt",
 	[Enum.KeyCode.F] = "CombatAim",
 }
 
@@ -1677,9 +1947,6 @@ trackConn(UserInputService.InputBegan:Connect(function(input: InputObject, gameP
 		end
 		local actionName = keyActions[input.KeyCode]
 		if actionName then
-			if (actionName == "ThrowFollowUp" or actionName == "UppercutFollowUp") and not replayActive then
-				return
-			end
 			triggerAction(actionName)
 		end
 	end
@@ -1725,7 +1992,7 @@ trackConn(RunService.PreRender:Connect(function(dt: number)
 			local bob = 0.25 * COS(sineCounter / 12)
 			shadow.rootPart.CFrame = shadow.rootPart.CFrame:Lerp(rig.rootPart.CFrame * CF(0, 6 + bob, 5), 0.12)
 		end
-		local alpha = math.clamp(auraAlpha + 0.15 * SIN(sineCounter / 12) - 0.85, 0, 0.9)
+		local alpha = math.clamp(spiritAlpha + 0.12 * SIN(sineCounter / 12), 0.35, 0.75)
 		for _, part in ipairs(shadow.ghostParts) do
 			if part.Parent ~= nil then
 				part.Transparency = alpha
