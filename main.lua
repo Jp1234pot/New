@@ -1560,6 +1560,7 @@ function Throw()
 	 -- Always restore humanoid movement after Throw.
     Humanoid.PlatformStand = false
     UNANCHOR = true
+	Humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
 	REPLAY = false
 	ATTACK = false
 	Rooted = false
