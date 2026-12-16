@@ -606,6 +606,190 @@ function WACKYEFFECT(Table)
 		cleanupEffect()
 	end))
 end
+
+local function FormatWackyStats(label: string, s: { [string]: any }): string
+	return string.format(
+		"[%s] Created=%d Active=%d PeakActive=%d Terminated=%d Destroyed=%d External=%d SoundWaits=%d UpdateSteps=%d Failures=%d LastErr=%s",
+		label,
+		s.CreatedEffects,
+		s.ActiveEffects,
+		s.PeakActiveEffects or 0,
+		s.TerminatedEffects,
+		s.DestroyedEffects,
+		s.ExternallyRemovedEffects,
+		s.EffectsWaitingForSound,
+		s.EffectUpdateSteps or 0,
+		s.EffectFailures,
+		tostring(s.LastError)
+	)
+end
+
+local function SnapshotWackyStats(): { [string]: any }
+	return {
+		CreatedEffects = WACKYEFFECT_STATS.CreatedEffects,
+		ActiveEffects = WACKYEFFECT_STATS.ActiveEffects,
+		PeakActiveEffects = WACKYEFFECT_STATS.PeakActiveEffects,
+		TerminatedEffects = WACKYEFFECT_STATS.TerminatedEffects,
+		DestroyedEffects = WACKYEFFECT_STATS.DestroyedEffects,
+		ExternallyRemovedEffects = WACKYEFFECT_STATS.ExternallyRemovedEffects,
+		EffectsWaitingForSound = WACKYEFFECT_STATS.EffectsWaitingForSound,
+		EffectUpdateSteps = WACKYEFFECT_STATS.EffectUpdateSteps,
+		EffectFailures = WACKYEFFECT_STATS.EffectFailures,
+		LastError = WACKYEFFECT_STATS.LastError,
+	}
+end
+
+local function RunStage1BLifecycleTests()
+	local okReset, resetErr = ResetWackyEffectStats()
+	if not okReset then
+		warn("[Stage 1B] Initial reset failed:", resetErr)
+		return
+	end
+
+	print("--- [Stage 1B-A] Sound Wait & Cap Test (asset-dependent) ---")
+	-- EffectsWaitingForSound only increments when a sound loads and is actively Playing
+	-- after the animation loop; 0 delta is not proof of a sound-wait failure.
+	local before1A = SnapshotWackyStats()
+	for idx = 1, 5 do
+		WACKYEFFECT({
+			Time = 10 + idx * 4,
+			EffectType = "Sphere",
+			Size = VT(2, 2, 2),
+			Size2 = VT(8, 8, 8),
+			Transparency = 0.2,
+			Transparency2 = 1,
+			CFrame = RootPart.CFrame * CF(idx * 2, 2, -6),
+			Material = "Neon",
+			Color = C3(1, 1, 1),
+			SoundID = 174580476,
+			SoundPitch = 1,
+			SoundVolume = 1,
+		})
+	end
+
+	Swait(430)
+	local after1A = SnapshotWackyStats()
+	print(FormatWackyStats("1B-A Post-Run", after1A))
+	print(
+		string.format(
+			"[1B-A Delta] Created=+%d SoundWaits=+%d ActiveNow=%d",
+			after1A.CreatedEffects - before1A.CreatedEffects,
+			after1A.EffectsWaitingForSound - before1A.EffectsWaitingForSound,
+			after1A.ActiveEffects
+		)
+	)
+
+	print("--- [Stage 1B-B] Exploratory External Removal Mid-Flight ---")
+	-- WACKYEFFECT has no tag field; combines deferred ChildAdded with sentinel Y > 40000.
+	local capturedParts: { BasePart } = {}
+	local captureConn = Effects.ChildAdded:Connect(function(child: Instance)
+		if child:IsA("BasePart") and child.Name == "Effect" and #capturedParts < 6 then
+			task.defer(function()
+				if child.Parent == Effects and child.Position.Y > 40000 and #capturedParts < 6 then
+					table.insert(capturedParts, child)
+				end
+			end)
+		end
+	end)
+
+	for idx = 1, 6 do
+		WACKYEFFECT({
+			Time = 45,
+			EffectType = "Box",
+			Size = VT(3, 3, 3),
+			Size2 = VT(0, 0, 0),
+			Transparency = 0,
+			Transparency2 = 1,
+			CFrame = CF(0, 50000 + idx * 10, 0),
+			Material = "Neon",
+			Color = C3(1, 1, 1),
+		})
+	end
+
+	local waitFrames = 0
+	while #capturedParts < 6 and waitFrames < 30 do
+		Swait(1)
+		waitFrames += 1
+	end
+	captureConn:Disconnect()
+
+	Swait(10)
+	local unparented = 0
+	for _, part in ipairs(capturedParts) do
+		if part.Parent ~= nil and unparented < 3 then
+			part.Parent = nil
+			unparented += 1
+		end
+	end
+	print(string.format("[1B-B Exploratory] Captured=%d UnparentedMidFlight=%d", #capturedParts, unparented))
+
+	Swait(50)
+	print(FormatWackyStats("1B-B Post-Run", SnapshotWackyStats()))
+
+	print("--- [Stage 1B-C] Frame Clamp (600) + Explicit Guarded Reset ---")
+	WACKYEFFECT({
+		Time = 999999,
+		EffectType = "Ring",
+		Size = VT(4, 4, 4),
+		Size2 = VT(10, 10, 10),
+		Transparency = 0.3,
+		Transparency2 = 1,
+		CFrame = RootPart.CFrame * CF(0, 1, -5),
+		Material = "Neon",
+		Color = C3(1, 1, 1),
+	})
+
+	local activeWaits = 0
+	while WACKYEFFECT_STATS.ActiveEffects < 1 and activeWaits < 30 do
+		Swait(1)
+		activeWaits += 1
+	end
+
+	if WACKYEFFECT_STATS.ActiveEffects < 1 then
+		warn("[1B-C] Effect never registered as active; reset guard test invalid")
+		return
+	end
+
+	local blockedOk, blockedReason = ResetWackyEffectStats()
+	if blockedOk ~= false then
+		warn(
+			string.format(
+				"[1B-C GUARD FAIL] Expected blockedOk=false while ActiveEffects=%d, got ok=%s reason=%s",
+				WACKYEFFECT_STATS.ActiveEffects,
+				tostring(blockedOk),
+				tostring(blockedReason)
+			)
+		)
+	else
+		print(
+			string.format(
+				"[1B-C Active Reset Guard] ok=%s reason=%s (ActiveEffects=%d)",
+				tostring(blockedOk),
+				tostring(blockedReason),
+				WACKYEFFECT_STATS.ActiveEffects
+			)
+		)
+	end
+
+	Swait(610)
+	local preResetSnapshot = SnapshotWackyStats()
+	print(FormatWackyStats("1B-C Pre-Reset Snapshot", preResetSnapshot))
+
+	local finalOk, finalErr = ResetWackyEffectStats()
+	print(
+		"[1B-C Post-Finish Reset] ok=",
+		finalOk,
+		"err=",
+		tostring(finalErr),
+		"PostResetActive=",
+		WACKYEFFECT_STATS.ActiveEffects,
+		"PostResetCreated=",
+		WACKYEFFECT_STATS.CreatedEffects
+	)
+end
+
+RunStage1BLifecycleTests()
+
 function MakeForm(PART, TYPE)
 	if TYPE == "Cyl" then
 		local MSH = IT("CylinderMesh", PART)
