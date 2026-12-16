@@ -1,5 +1,5 @@
 --!strict
-
+-- This is Open-source, i am publishing this for free, you know? now quit such inspection.
 local Players = game:GetService("Players")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
@@ -51,30 +51,7 @@ local function sendCoreNotification(cfg: NotificationConfig): ()
 	end)
 end
 
-sendCoreNotification({
-	Title = "gOb scripts",
-	Text = "This Convert Is by gOb..",
-	Icon = "rbxthumb://type=Asset&id=126389658690593&w=150&h=150",
-	Duration = 15,
-})
-
-task.delay(0.35, function()
-	sendCoreNotification({
-		Title = "Jp1234pot on GitHub",
-		Text = "and re-modernized by ME!",
-		Icon = nil,
-		Duration = 10,
-	})
-end)
-
-local playerGuiInstance = LocalPlayer:WaitForChild("PlayerGui", 10)
-if not playerGuiInstance or not playerGuiInstance:IsA("PlayerGui") then
-	return
-end
-local playerGui: PlayerGui = playerGuiInstance
-
 local CONFIG = {
-	GuiName = "RecreatedCombatHUD",
 	ShiftLockCameraOffset = Vector3.new(1.65, 0, 0),
 	ActionDebounce = 0.18,
 	ShiftLockResponsiveness = 25,
@@ -103,11 +80,6 @@ local CONFIG = {
 	SoundtrackUrl = "https://github.com/gObl00x/Soundtracks/raw/refs/heads/main/Internal.mp3",
 	PlaySong = true,
 	RoarSoundId = 528589078,
-}
-
-type ActionPayload = {
-	Action: string,
-	Enabled: boolean?,
 }
 
 type CleanupEntry = {
@@ -196,275 +168,6 @@ local function teardownAll(): ()
 	flushCleanupEntries(cleanupEntries)
 end
 
-local previousGui = playerGui:FindFirstChild(CONFIG.GuiName)
-if previousGui then
-	previousGui:Destroy()
-end
-
-local screenGui = Instance.new("ScreenGui")
-screenGui.Name = CONFIG.GuiName
-screenGui.ResetOnSpawn = false
-screenGui.IgnoreGuiInset = true
-screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-screenGui.Parent = playerGui
-registerCleanup(function()
-	if screenGui.Parent ~= nil then
-		screenGui:Destroy()
-	end
-end)
-
-local mainFrame = Instance.new("Frame")
-mainFrame.Name = "HUD"
-mainFrame.Size = UDim2.fromScale(1, 1)
-mainFrame.BackgroundTransparency = 1
-mainFrame.Parent = screenGui
-
-local uiScale = Instance.new("UIScale")
-uiScale.Scale = 1
-uiScale.Parent = mainFrame
-
-local function updateScale(): ()
-	local camera = workspace.CurrentCamera
-	if not camera then
-		return
-	end
-	local viewport = camera.ViewportSize
-	if viewport.X <= 0 then
-		return
-	end
-	uiScale.Scale = math.clamp(viewport.X / 932, 0.75, 1.25)
-end
-
-updateScale()
-trackConn(workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(updateScale))
-
-local cameraSizeConn: RBXScriptConnection? = nil
-local function bindCameraSize(): ()
-	if cameraSizeConn then
-		cameraSizeConn:Disconnect()
-		cameraSizeConn = nil
-	end
-	local camera = workspace.CurrentCamera
-	if camera then
-		cameraSizeConn = camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
-	end
-	updateScale()
-end
-
-bindCameraSize()
-registerCleanup(function()
-	if cameraSizeConn then
-		cameraSizeConn:Disconnect()
-		cameraSizeConn = nil
-	end
-end)
-
-local actionEvent = Instance.new("BindableEvent")
-actionEvent.Name = "CombatUIAction"
-actionEvent.Parent = screenGui
-
-local lastActionTime: { [string]: number } = {}
-
-local function fireAction(actionName: string, enabled: boolean?): ()
-	local now = os.clock()
-	local previous = lastActionTime[actionName] or 0
-	if now - previous < CONFIG.ActionDebounce then
-		return
-	end
-	lastActionTime[actionName] = now
-
-	actionEvent:Fire({
-		Action = actionName,
-		Enabled = enabled,
-	} :: ActionPayload)
-end
-
-local function addCorner(parent: Instance, radius: UDim): UICorner
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = radius
-	corner.Parent = parent
-	return corner
-end
-
-local function addStroke(parent: Instance, color: Color3, thickness: number, transparency: number?): UIStroke
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = color
-	stroke.Thickness = thickness
-	stroke.Transparency = transparency or 0
-	stroke.Parent = parent
-	return stroke
-end
-
-local function addText(
-	parent: Instance,
-	text: string,
-	size: number,
-	position: UDim2,
-	dimensions: UDim2
-): TextLabel
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Text = text
-	label.TextColor3 = Color3.fromRGB(245, 245, 245)
-	label.TextSize = size
-	label.Font = Enum.Font.GothamBold
-	label.Position = position
-	label.Size = dimensions
-	label.TextScaled = false
-	label.Parent = parent
-	return label
-end
-
-type AbilityOptions = {
-	Name: string,
-	Key: string,
-	Position: UDim2,
-	Size: number,
-	Color: Color3?,
-}
-
-local abilityButtons: { [string]: TextButton } = {}
-local abilityStrokes: { [string]: UIStroke } = {}
-
-local function createAbilityButton(options: AbilityOptions): TextButton
-	local holder = Instance.new("Frame")
-	holder.Name = options.Name .. "Holder"
-	holder.AnchorPoint = Vector2.new(0.5, 0.5)
-	holder.Position = options.Position
-	holder.Size = UDim2.fromOffset(options.Size, options.Size)
-	holder.BackgroundTransparency = 1
-	holder.Parent = mainFrame
-
-	local button = Instance.new("TextButton")
-	button.Name = options.Name
-	button.Size = UDim2.fromScale(1, 1)
-	button.BackgroundColor3 = options.Color or Color3.fromRGB(25, 27, 32)
-	button.BackgroundTransparency = 0.12
-	button.Text = ""
-	button.AutoButtonColor = true
-	button.Parent = holder
-
-	addCorner(button, UDim.new(1, 0))
-	local stroke = addStroke(button, Color3.fromRGB(220, 220, 220), 1.5, 0.25)
-
-	local actionLabel = addText(
-		button,
-		options.Name,
-		13,
-		UDim2.fromScale(0.05, 0.28),
-		UDim2.fromScale(0.9, 0.35)
-	)
-	actionLabel.TextScaled = true
-
-	local keyLabel = addText(
-		button,
-		options.Key,
-		11,
-		UDim2.fromScale(0.25, 0.68),
-		UDim2.fromScale(0.5, 0.2)
-	)
-	keyLabel.TextColor3 = Color3.fromRGB(190, 190, 190)
-
-	trackConn(button.Activated:Connect(function()
-		fireAction(options.Name)
-	end))
-
-	abilityButtons[options.Name] = button
-	abilityStrokes[options.Name] = stroke
-	return button
-end
-
-createAbilityButton({
-	Name = "Throw",
-	Key = "C / E",
-	Position = UDim2.fromScale(0.805, 0.525),
-	Size = 88,
-})
-
-createAbilityButton({
-	Name = "Roar",
-	Key = "V",
-	Position = UDim2.fromScale(0.886, 0.510),
-	Size = 88,
-})
-
-createAbilityButton({
-	Name = "Primary",
-	Key = "G",
-	Position = UDim2.fromScale(0.812, 0.675),
-	Size = 82,
-	Color = Color3.fromRGB(40, 75, 48),
-})
-
-createAbilityButton({
-	Name = "Taunt",
-	Key = "Z",
-	Position = UDim2.fromScale(0.648, 0.800),
-	Size = 62,
-})
-
-createAbilityButton({
-	Name = "Uppercut",
-	Key = "X / R",
-	Position = UDim2.fromScale(0.711, 0.800),
-	Size = 94,
-})
-
-createAbilityButton({
-	Name = "CombatAim",
-	Key = "F",
-	Position = UDim2.fromScale(0.880, 0.665),
-	Size = 78,
-})
-
-local shiftLockEnabled = false
-local shiftLockSyncing = false
-local shiftLockButton = Instance.new("TextButton")
-shiftLockButton.Name = "ShiftLockButton"
-shiftLockButton.AnchorPoint = Vector2.new(0.5, 0.5)
-shiftLockButton.Position = UDim2.fromScale(0.773, 0.908)
-shiftLockButton.Size = UDim2.fromOffset(54, 54)
-shiftLockButton.BackgroundColor3 = Color3.fromRGB(25, 27, 32)
-shiftLockButton.BackgroundTransparency = 0.12
-shiftLockButton.Text = ""
-shiftLockButton.Parent = mainFrame
-
-addCorner(shiftLockButton, UDim.new(1, 0))
-local shiftLockStroke = addStroke(shiftLockButton, Color3.fromRGB(220, 220, 220), 1.5, 0.25)
-
-local lockBody = Instance.new("Frame")
-lockBody.Name = "LockBody"
-lockBody.AnchorPoint = Vector2.new(0.5, 0.5)
-lockBody.Position = UDim2.fromScale(0.5, 0.60)
-lockBody.Size = UDim2.fromOffset(17, 14)
-lockBody.BackgroundColor3 = Color3.fromRGB(235, 235, 235)
-lockBody.Parent = shiftLockButton
-addCorner(lockBody, UDim.new(0, 3))
-
-local lockShackle = Instance.new("Frame")
-lockShackle.Name = "LockShackle"
-lockShackle.AnchorPoint = Vector2.new(0.5, 0.5)
-lockShackle.Position = UDim2.fromScale(0.5, 0.34)
-lockShackle.Size = UDim2.fromOffset(11, 12)
-lockShackle.BackgroundTransparency = 1
-lockShackle.Parent = shiftLockButton
-
-local shackleStroke = Instance.new("UIStroke")
-shackleStroke.Color = Color3.fromRGB(235, 235, 235)
-shackleStroke.Thickness = 2
-shackleStroke.Parent = lockShackle
-addCorner(lockShackle, UDim.new(1, 0))
-
-local jumpDecoration = Instance.new("Frame")
-jumpDecoration.Name = "JumpDecoration"
-jumpDecoration.AnchorPoint = Vector2.new(0.5, 0.5)
-jumpDecoration.Position = UDim2.fromScale(0.875, 0.860)
-jumpDecoration.Size = UDim2.fromOffset(116, 116)
-jumpDecoration.BackgroundTransparency = 1
-jumpDecoration.Parent = mainFrame
-addCorner(jumpDecoration, UDim.new(1, 0))
-addStroke(jumpDecoration, Color3.fromRGB(225, 225, 225), 2, 0.35)
-
 type RigBundle = {
 	character: Model,
 	humanoid: Humanoid,
@@ -524,6 +227,7 @@ local originalAutoRotate: boolean? = nil
 local originalCameraOffset: Vector3? = nil
 local orientationAttachment: Attachment? = nil
 local orientationConstraint: AlignOrientation? = nil
+local shiftLockEnabled = false
 
 local attackActive = false
 local replayActive = false
@@ -544,6 +248,8 @@ local uppercutFollowUpRequested = false
 local currentPoseName = "Idle"
 local lastAfterimagePos: Vector3? = nil
 local lastAfterimageClock = 0
+local creditsSent = false
+local notifiedNonR6Model: Model? = nil
 
 local CF = CFrame.new
 local VT = Vector3.new
@@ -564,6 +270,18 @@ local baseLeftShoulderC0 = CF(-1, 0.5, 0) * ANGLES(RAD(0), RAD(-90), RAD(0))
 local baseRightHipC0 = CF(1, -1, 0) * ANGLES(RAD(0), RAD(90), RAD(0))
 local baseLeftHipC0 = CF(-1, -1, 0) * ANGLES(RAD(0), RAD(-90), RAD(0))
 
+local lastActionTime: { [string]: number } = {}
+
+local function canTriggerDebounced(actionName: string): boolean
+	local now = os.clock()
+	local previous = lastActionTime[actionName] or 0
+	if now - previous < CONFIG.ActionDebounce then
+		return false
+	end
+	lastActionTime[actionName] = now
+	return true
+end
+
 local function registerRigCleanup(fn: () -> ()): CleanupEntry
 	if #rigCleanupEntries > 128 then
 		pruneInactiveEntries(rigCleanupEntries)
@@ -583,30 +301,38 @@ local function rollDamage(range: DamageRange): number
 	return MRANDOM(math.floor(low), math.floor(high))
 end
 
-local function syncHudVisualStates(): ()
-	local aimStroke = abilityStrokes["CombatAim"]
-	if aimStroke then
-		if combatAimLocked then
-			aimStroke.Color = Color3.fromRGB(255, 209, 220)
-			aimStroke.Transparency = 0
-		else
-			aimStroke.Color = Color3.fromRGB(220, 220, 220)
-			aimStroke.Transparency = 0.25
-		end
+local function notifyUnresolvedR15(charModel: Model): ()
+	if notifiedNonR6Model == charModel then
+		return
 	end
+	notifiedNonR6Model = charModel
+	sendCoreNotification({
+		Title = "Unresolved",
+		Text = "only executed in R6, not yet supports R15",
+		Icon = nil,
+		Duration = 15,
+	})
+end
 
-	for _, moveName in ipairs({ "Throw", "Uppercut" }) do
-		local stroke = abilityStrokes[moveName]
-		if stroke then
-			if replayActive and activeFollowUpMove == moveName then
-				stroke.Color = Color3.fromRGB(150, 123, 182)
-				stroke.Transparency = 0
-			else
-				stroke.Color = Color3.fromRGB(220, 220, 220)
-				stroke.Transparency = 0.25
-			end
-		end
+local function sendR6CreditsOnce(): ()
+	if creditsSent then
+		return
 	end
+	creditsSent = true
+	sendCoreNotification({
+		Title = "gOb scripts",
+		Text = "This Convert Is by gOb..",
+		Icon = "rbxthumb://type=Asset&id=126389658690593&w=150&h=150",
+		Duration = 15,
+	})
+	task.delay(0.35, function()
+		sendCoreNotification({
+			Title = "Jp1234pot on GitHub",
+			Text = "and re-modernized by ME!",
+			Icon = nil,
+			Duration = 10,
+		})
+	end)
 end
 
 local function releaseIntroLock(rig: RigBundle?): ()
@@ -681,10 +407,9 @@ local function clearRigState(): ()
 	currentPoseName = "Idle"
 	lastAfterimagePos = nil
 	lastAfterimageClock = 0
-	syncHudVisualStates()
 end
 
-local function disableShiftLock(notify: boolean?): ()
+local function disableShiftLock(): ()
 	shiftLockEnabled = false
 	if not UserInputService.TouchEnabled then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
@@ -709,15 +434,9 @@ local function disableShiftLock(notify: boolean?): ()
 	end
 	originalAutoRotate = nil
 	originalCameraOffset = nil
-
-	shiftLockStroke.Color = Color3.fromRGB(220, 220, 220)
-	shiftLockStroke.Transparency = 0.25
-	if notify ~= false and not shiftLockSyncing then
-		fireAction("ShiftLock", false)
-	end
 end
 
-local function enableShiftLock(notify: boolean?): ()
+local function enableShiftLock(): ()
 	local rig = activeRig
 	if not rig or rig.humanoid.Health <= 0 then
 		return
@@ -749,29 +468,15 @@ local function enableShiftLock(notify: boolean?): ()
 	if not UserInputService.TouchEnabled then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 	end
-
-	shiftLockStroke.Color = Color3.fromRGB(90, 220, 130)
-	shiftLockStroke.Transparency = 0
-	if notify ~= false and not shiftLockSyncing then
-		fireAction("ShiftLock", true)
-	end
-end
-
-local function setShiftLockState(targetEnabled: boolean, notify: boolean?): ()
-	shiftLockSyncing = true
-	if targetEnabled then
-		enableShiftLock(notify)
-	else
-		disableShiftLock(notify)
-	end
-	shiftLockSyncing = false
 end
 
 local function toggleShiftLock(): ()
-	setShiftLockState(not shiftLockEnabled, true)
+	if shiftLockEnabled then
+		disableShiftLock()
+	else
+		enableShiftLock()
+	end
 end
-
-trackConn(shiftLockButton.Activated:Connect(toggleShiftLock))
 
 local function resolveCustomAsset(filePath: string): string?
 	local env = (getfenv :: () -> { [string]: any })()
@@ -1444,7 +1149,6 @@ local function runThrow(): ()
 	activeFollowUpMove = "Throw"
 	currentPoseName = "Throw"
 	throwFollowUpRequested = false
-	syncHudVisualStates()
 
 	local aimPos = getAimWorldPosition(rig)
 	local elevatedOrigin = shadow.rootPart.Position + VT(0, 50, 0)
@@ -1596,7 +1300,6 @@ local function runThrow(): ()
 	activeFollowUpMove = nil
 	currentPoseName = "Idle"
 	attackActive = false
-	syncHudVisualStates()
 end
 
 local function runUppercut(): ()
@@ -1611,7 +1314,6 @@ local function runUppercut(): ()
 	currentPoseName = "Uppercut"
 	uppercutFollowUpRequested = false
 	setMoveSpeed(12)
-	syncHudVisualStates()
 	playSound(588693579, shadow.rightArm, 6, MRANDOM(8, 12) / 10)
 
 	local center = (shadow.rightArm.CFrame * CF(0, -2, 0)).Position
@@ -1686,7 +1388,6 @@ local function runUppercut(): ()
 	activeFollowUpMove = nil
 	currentPoseName = "Idle"
 	attackActive = false
-	syncHudVisualStates()
 end
 
 local function runRoar(): ()
@@ -1759,11 +1460,12 @@ local function runTaunt(): ()
 	attackActive = false
 end
 
-local function handleActionPayload(payload: ActionPayload): ()
-	local actionName = payload.Action
-	local explicitEnabled = payload.Enabled
+local function triggerAction(actionName: string): ()
+	if not canTriggerDebounced(actionName) then
+		return
+	end
 
-	if actionName == "Primary" or actionName == "Punch" then
+	if actionName == "Primary" then
 		if not attackActive then
 			trackThread(task.spawn(runPunch))
 		end
@@ -1791,49 +1493,26 @@ local function handleActionPayload(payload: ActionPayload): ()
 		if not attackActive then
 			trackThread(task.spawn(runRoar))
 		end
-	elseif actionName == "Taunt" or actionName == "TakeOn" then
+	elseif actionName == "Taunt" then
 		if not attackActive then
 			trackThread(task.spawn(runTaunt))
 		end
 	elseif actionName == "CombatAim" then
-		if explicitEnabled ~= nil then
-			combatAimLocked = explicitEnabled
-		else
-			combatAimLocked = not combatAimLocked
-		end
-		syncHudVisualStates()
-	elseif actionName == "ShiftLock" then
-		if explicitEnabled ~= nil then
-			setShiftLockState(explicitEnabled, false)
-		else
-			setShiftLockState(not shiftLockEnabled, false)
-		end
+		combatAimLocked = not combatAimLocked
 	end
 end
-
-trackConn(actionEvent.Event:Connect(function(rawPayload: unknown)
-	if type(rawPayload) == "table" then
-		local tbl = rawPayload :: { [string]: unknown }
-		if type(tbl.Action) == "string" then
-			handleActionPayload({
-				Action = tbl.Action,
-				Enabled = if type(tbl.Enabled) == "boolean" then tbl.Enabled else nil,
-			})
-		end
-	end
-end))
 
 local function bindCharacter(newChar: Model): ()
 	clearRigState()
 
 	local humInstance = newChar:WaitForChild("Humanoid", 10)
 	local rootInstance = newChar:WaitForChild("HumanoidRootPart", 10)
-	local torsoInstance = newChar:WaitForChild("Torso", 10)
-	local headInstance = newChar:WaitForChild("Head", 10)
-	local rArmInstance = newChar:WaitForChild("Right Arm", 10)
-	local lArmInstance = newChar:WaitForChild("Left Arm", 10)
-	local rLegInstance = newChar:WaitForChild("Right Leg", 10)
-	local lLegInstance = newChar:WaitForChild("Left Leg", 10)
+	local torsoInstance = newChar:FindFirstChild("Torso")
+	local headInstance = newChar:FindFirstChild("Head")
+	local rArmInstance = newChar:FindFirstChild("Right Arm")
+	local lArmInstance = newChar:FindFirstChild("Left Arm")
+	local rLegInstance = newChar:FindFirstChild("Right Leg")
+	local lLegInstance = newChar:FindFirstChild("Left Leg")
 
 	if not (humInstance and humInstance:IsA("Humanoid")
 		and rootInstance and rootInstance:IsA("BasePart")
@@ -1843,6 +1522,7 @@ local function bindCharacter(newChar: Model): ()
 		and lArmInstance and lArmInstance:IsA("BasePart")
 		and rLegInstance and rLegInstance:IsA("BasePart")
 		and lLegInstance and lLegInstance:IsA("BasePart")) then
+		notifyUnresolvedR15(newChar)
 		return
 	end
 
@@ -1859,8 +1539,11 @@ local function bindCharacter(newChar: Model): ()
 		and lSh and lSh:IsA("Motor6D")
 		and rHip and rHip:IsA("Motor6D")
 		and lHip and lHip:IsA("Motor6D")) then
+		notifyUnresolvedR15(newChar)
 		return
 	end
+
+	sendR6CreditsOnce()
 
 	baseRootC0 = rJoint.C0
 	baseNeckC0 = neck.C0
@@ -1930,7 +1613,7 @@ local function bindCharacter(newChar: Model): ()
 
 	table.insert(rigConnections, rig.humanoid.Died:Connect(function()
 		if shiftLockEnabled then
-			setShiftLockState(false, true)
+			disableShiftLock()
 		end
 		clearRigState()
 	end))
@@ -1965,7 +1648,7 @@ end))
 trackConn(LocalPlayer.CharacterRemoving:Connect(function(removingChar: Model)
 	if activeRig and activeRig.character == removingChar then
 		if shiftLockEnabled then
-			setShiftLockState(false, true)
+			disableShiftLock()
 		end
 		clearRigState()
 	end
@@ -1996,7 +1679,7 @@ trackConn(UserInputService.InputBegan:Connect(function(input: InputObject, gameP
 			if (actionName == "ThrowFollowUp" or actionName == "UppercutFollowUp") and not replayActive then
 				return
 			end
-			fireAction(actionName)
+			triggerAction(actionName)
 		end
 	end
 end))
@@ -2063,8 +1746,4 @@ trackConn(RunService.PreRender:Connect(function(dt: number)
 			end
 		end
 	end
-end))
-
-trackConn(screenGui.Destroying:Connect(function()
-	teardownAll()
 end))
