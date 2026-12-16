@@ -121,7 +121,34 @@ allowframeloss = false
 tossremainder = false
 lastframe = tick()
 script.ArtificialHB:Fire()
-game:GetService("RunService").Heartbeat:connect(function(s, p)
+local MAX_CATCHUP_STEPS = 4
+
+game:GetService("RunService").Heartbeat:connect(function(s)
+	tf = tf + s
+
+	if tf >= frame then
+		if allowframeloss then
+			script.ArtificialHB:Fire()
+			lastframe = tick()
+		else
+			local rawSteps = math.floor(tf / frame)
+			local steps = math.min(rawSteps, MAX_CATCHUP_STEPS)
+
+			for _ = 1, steps do
+				script.ArtificialHB:Fire()
+			end
+
+			lastframe = tick()
+		end
+
+		if tossremainder then
+			tf = 0
+		else
+			-- Consume all elapsed whole frames, including dropped steps.
+			tf = tf - frame * math.floor(tf / frame)
+		end
+	end
+end)
 	tf = tf + s
 	if tf >= frame then
 		if allowframeloss then
