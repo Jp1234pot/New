@@ -1907,6 +1907,47 @@ coroutine.resume(coroutine.create(function()
 		SINE = SINE + CHANGE
 	end
 end))
+
+-- Audio stuff
+local customTrackAsset
+
+if type(getcustomasset) == "function" then
+	local okAsset, assetOrErr = pcall(getcustomasset, "Internal.mp3")
+
+	if okAsset and type(assetOrErr) == "string" then
+		customTrackAsset = assetOrErr
+	else
+		warn("[Audio Init] Asset resolution failed:", tostring(assetOrErr))
+	end
+else
+	warn("[Audio Init] getcustomasset is unavailable")
+end
+
+if customTrackAsset then
+	sick.SoundId = customTrackAsset
+end
+
+sick.Looped = true
+sick.Pitch = 1
+sick.Volume = 1.5
+sick.Parent = Character
+sick.Playing = PLAYSONG
+if EQUIPPED == false then
+	Intro()
+
+	for i = 1, 85 do
+		Swait()
+	end
+
+	print("Created:", WACKYEFFECT_STATS.CreatedEffects)
+	print("Active:", WACKYEFFECT_STATS.ActiveEffects)
+	print("Terminated:", WACKYEFFECT_STATS.TerminatedEffects)
+	print("Destroyed:", WACKYEFFECT_STATS.DestroyedEffects)
+	print("External:", WACKYEFFECT_STATS.ExternallyRemovedEffects)
+	print("Sound waits:", WACKYEFFECT_STATS.EffectsWaitingForSound)
+	print("Failures:", WACKYEFFECT_STATS.EffectFailures)
+	print("Last error:", WACKYEFFECT_STATS.LastError)
+end
 while true do
 	Swait()
 	script.Parent = WEAPONGUI
@@ -2023,46 +2064,6 @@ while true do
 			c:remove()
 		end
 	end
-	-- Audio stuff
-local customTrackAsset
-
-if type(getcustomasset) == "function" then
-    local okAsset, assetOrErr = pcall(getcustomasset, "Internal.mp3")
-
-    if okAsset and type(assetOrErr) == "string" then
-        customTrackAsset = assetOrErr
-    else
-        warn("[Audio Init] Asset resolution failed:", tostring(assetOrErr))
-    end
-else
-    warn("[Audio Init] getcustomasset is unavailable")
-end
-
-if customTrackAsset then
-    sick.SoundId = customTrackAsset
-end
-
-sick.Looped = true
-sick.Pitch = 1
-sick.Volume = 1.5
-sick.Parent = Character
-sick.Playing = PLAYSONG
-	if EQUIPPED == false then
-    Intro()
-
-    for i = 1, 85 do
-        Swait()
-    end
-
-    print("Created:", WACKYEFFECT_STATS.CreatedEffects)
-    print("Active:", WACKYEFFECT_STATS.ActiveEffects)
-    print("Terminated:", WACKYEFFECT_STATS.TerminatedEffects)
-    print("Destroyed:", WACKYEFFECT_STATS.DestroyedEffects)
-    print("External:", WACKYEFFECT_STATS.ExternallyRemovedEffects)
-    print("Sound waits:", WACKYEFFECT_STATS.EffectsWaitingForSound)
-    print("Failures:", WACKYEFFECT_STATS.EffectFailures)
-    print("Last error:", WACKYEFFECT_STATS.LastError)
-end
 end
 --//====================================================\\--
 --||			  		 END OF SCRIPT
