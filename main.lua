@@ -6,58 +6,41 @@ game:GetService("StarterGui"):SetCore("SendNotification", {
 Duration = 15;
 ----------------------------------------------------------------
 -- This edit/convert is by gObl00x ( random_hacke6 *RobloxUser* )--------------------
--- This re-modernized is by Jp1234pot ( GitHub )-------------------------------------
--- Credits to SHACKLUSTER------------------------------------------------------------
+-- Credits to SHACKLUSTER ---------
 
 -- Script Source
-local loadedObjects = nil
-pcall(function()
-	loadedObjects = game:GetObjects("rbxassetid://2967724627")
-end)
-if type(loadedObjects) == "table" and loadedObjects[1] and loadedObjects[1]:FindFirstChild("FakeMouseMainConversion") then
-	script = loadedObjects[1]["FakeMouseMainConversion"]
-else
-	script = Instance.new("LocalScript")
-	script.Name = "FakeMouseMainConversion"
-end
-
+script=game:GetObjects("rbxassetid://2967724627")[1]["FakeMouseMainConversion"]
 -- Soundtrack
-local songFile = "Internal.mp3"
-local hasCustomAsset = (type(getcustomasset) == "function")
-if type(isfile) == "function" and type(writefile) == "function" then
-	if not isfile(songFile) then
-		pcall(function()
-			writefile(songFile, game:HttpGet("https://github.com/gObl00x/Soundtracks/raw/refs/heads/main/Internal.mp3"))
-		end)
-	end
-end
---//============================================\\--
---||			     BASIS                      ||--
---\\============================================//--
+if not isfile("Internal.mp3") then 
+	writefile("Internal.mp3",game:HttpGet("https://github.com/gObl00x/Soundtracks/raw/refs/heads/main/Internal.mp3"))
+ end
+--//====================================================\\--
+--||			     BASIS
+--\\====================================================//--
 
 wait(0.2)
 
 Players = game:GetService("Players")
 Player = Players.LocalPlayer
-PlayerGui = Player:WaitForChild("PlayerGui")
+PlayerGui = Player.PlayerGui
 Cam = workspace.CurrentCamera
-Backpack = Player:WaitForChild("Backpack")
-Character = Player.Character or Player.CharacterAdded:Wait()
-Humanoid = Character:WaitForChild("Humanoid")
+Backpack = Player.Backpack
+Character = Player.Character
+Humanoid = Character.Humanoid
 Mouse = Player:GetMouse()
-RootPart = Character:WaitForChild("HumanoidRootPart")
-Torso = Character:WaitForChild("Torso")
-Head = Character:WaitForChild("Head")
-RightArm = Character:WaitForChild("Right Arm")
-LeftArm = Character:WaitForChild("Left Arm")
-RightLeg = Character:WaitForChild("Right Leg")
-LeftLeg = Character:WaitForChild("Left Leg")
-RootJoint = RootPart:WaitForChild("RootJoint")
-Neck = Torso:WaitForChild("Neck")
-RightShoulder = Torso:WaitForChild("Right Shoulder")
-LeftShoulder = Torso:WaitForChild("Left Shoulder")
-RightHip = Torso:WaitForChild("Right Hip")
-LeftHip = Torso:WaitForChild("Left Hip")
+RootPart = Character.HumanoidRootPart
+Torso = Character.Torso
+Head = Character.Head
+RightArm = Character["Right Arm"]
+LeftArm = Character["Left Arm"]
+RightLeg = Character["Right Leg"]
+LeftLeg = Character["Left Leg"]
+RootJoint = RootPart.RootJoint
+Neck = Torso.Neck
+RightShoulder = Torso["Right Shoulder"]
+LeftShoulder = Torso["Left Shoulder"]
+RightHip = Torso["Right Hip"]
+LeftHip = Torso["Left Hip"]
 local sick = Instance.new("Sound", Character)
 IT = Instance.new
 CF = CFrame.new
@@ -100,7 +83,6 @@ ROBLOXIDLEANIMATION.Name = "Roblox Idle Animation"
 ROBLOXIDLEANIMATION.AnimationId = "http://www.roblox.com/asset/?id=180435571"
 local WEAPONGUI = IT("ScreenGui", PlayerGui)
 WEAPONGUI.Name = "Weapon GUI"
-WEAPONGUI.ResetOnSpawn = false
 script.Parent = WEAPONGUI
 Character.Archivable = true
 local SHADOW = Character:Clone()
@@ -123,8 +105,8 @@ Character.Archivable = false
 SHADOW.Name = Player.Name .. "'s War"
 local Effects = IT("Folder", Character)
 Effects.Name = "Effects"
-local ANIMATOR = Humanoid:FindFirstChildOfClass("Animator")
-local ANIMATE = Character:FindFirstChild("Animate")
+local ANIMATOR = Humanoid.Animator
+local ANIMATE = Character.Animate
 local UNANCHOR = true
 local ROAR = 528589078
 local E = 1.32
@@ -371,7 +353,60 @@ function CFrameFromTopBack(at, top, back)
 	local right = top:Cross(back)
 	return CF(at.x, at.y, at.z, right.x, top.x, back.x, right.y, top.y, back.y, right.z, top.z, back.z)
 end
+WACKYEFFECT_STATS = {
+	CreatedEffects = 0,
+	ActiveEffects = 0,
+	TerminatedEffects = 0,
+	DestroyedEffects = 0,
+	ExternallyRemovedEffects = 0,
+	EffectsWaitingForSound = 0,
+	EffectFailures = 0,
+	LastError = nil,
+}
+function ResetWackyEffectStats()
+	if WACKYEFFECT_STATS.ActiveEffects ~= 0 then
+		return false, "Cannot reset while tracked effects are active"
+	end
+	WACKYEFFECT_STATS.CreatedEffects = 0
+	WACKYEFFECT_STATS.ActiveEffects = 0
+	WACKYEFFECT_STATS.TerminatedEffects = 0
+	WACKYEFFECT_STATS.DestroyedEffects = 0
+	WACKYEFFECT_STATS.ExternallyRemovedEffects = 0
+	WACKYEFFECT_STATS.EffectsWaitingForSound = 0
+	WACKYEFFECT_STATS.EffectFailures = 0
+	WACKYEFFECT_STATS.LastError = nil
+	return true
+end
+local MAX_EFFECT_FRAMES = 600
+local MAX_SOUND_LOAD_WAITS = 60
+local MAX_EXTRA_SOUND_WAITS = 300
+function NormalizeEffectFrames(rawTime)
+	if type(rawTime) ~= "number" then
+		return 1
+	end
+	if rawTime ~= rawTime or rawTime == math.huge or rawTime == -math.huge then
+		return 1
+	end
+	if rawTime <= 0 then
+		return 1
+	end
+	local rounded = math.floor(rawTime + 0.5)
+	if rounded < 1 then
+		return 1
+	end
+	if rounded > MAX_EFFECT_FRAMES then
+		return MAX_EFFECT_FRAMES
+	end
+	return rounded
+end
+function IsEffectPartAlive(part)
+	if typeof(part) == "Instance" then
+		return part.Parent ~= nil
+	end
+	return false
+end
 function WACKYEFFECT(Table)
+	Table = Table or {}
 	local TYPE = Table.EffectType or "Sphere"
 	local SIZE = Table.Size or VT(1, 1, 1)
 	local ENDSIZE = Table.Size2 or VT(0, 0, 0)
@@ -384,86 +419,191 @@ function WACKYEFFECT(Table)
 	local ROTATION3 = Table.RotationZ or 0
 	local MATERIAL = Table.Material or "Neon"
 	local COLOR = Table.Color or C3(1, 1, 1)
-	local TIME = Table.Time or 45
+	local rawTime = Table.Time
+	if rawTime == nil then
+		rawTime = 45
+	end
+	local TIME = NormalizeEffectFrames(rawTime)
 	local SOUNDID = Table.SoundID or nil
 	local SOUNDPITCH = Table.SoundPitch or nil
 	local SOUNDVOLUME = Table.SoundVolume or nil
 	coroutine.resume(coroutine.create(function()
-		local PLAYSSOUND = false
-		local SOUND
-		local EFFECT = CreatePart(3, Effects, MATERIAL, 0, TRANSPARENCY, BRICKC("Pearl"), "Effect", VT(1, 1, 1), true)
-		if SOUNDID ~= nil and SOUNDPITCH ~= nil and SOUNDVOLUME ~= nil then
-			PLAYSSOUND = true
-			SOUND = CreateSound(SOUNDID, EFFECT, SOUNDVOLUME, SOUNDPITCH, false)
-		end
-		EFFECT.Color = COLOR
-		local MSH
-		if TYPE == "Sphere" then
-			MSH = CreateMesh("SpecialMesh", EFFECT, "Sphere", "", "", SIZE, VT(0, 0, 0))
-		elseif TYPE == "Block" or TYPE == "Box" then
-			MSH = IT("BlockMesh", EFFECT)
-			MSH.Scale = SIZE
-		elseif TYPE == "Wave" then
-			MSH = CreateMesh("SpecialMesh", EFFECT, "FileMesh", "20329976", "", SIZE, VT(0, 0, -SIZE.X / 8))
-		elseif TYPE == "Ring" then
-			MSH = CreateMesh("SpecialMesh", EFFECT, "FileMesh", "559831844", "", VT(SIZE.X, SIZE.X, 0.1), VT(0, 0, 0))
-		elseif TYPE == "Slash" then
-			MSH = CreateMesh("SpecialMesh", EFFECT, "FileMesh", "662586858", "", VT(SIZE.X / 10, 0, SIZE.X / 10), VT(0, 0, 0))
-		elseif TYPE == "Round Slash" then
-			MSH = CreateMesh("SpecialMesh", EFFECT, "FileMesh", "662585058", "", VT(SIZE.X / 10, 0, SIZE.X / 10), VT(0, 0, 0))
-		elseif TYPE == "Swirl" then
-			MSH = CreateMesh("SpecialMesh", EFFECT, "FileMesh", "1051557", "", SIZE, VT(0, 0, 0))
-		elseif TYPE == "Skull" then
-			MSH = CreateMesh("SpecialMesh", EFFECT, "FileMesh", "4770583", "", SIZE, VT(0, 0, 0))
-		elseif TYPE == "Crystal" then
-			MSH = CreateMesh("SpecialMesh", EFFECT, "FileMesh", "9756362", "", SIZE, VT(0, 0, 0))
-		end
-		if MSH ~= nil then
-			local MOVESPEED
-			if MOVEDIRECTION ~= nil then
-				MOVESPEED = (CFRAME.p - MOVEDIRECTION).Magnitude / TIME
+		local EFFECT = nil
+		local countedActive = false
+		local terminated = false
+
+		local function registerCreatedEffect(part)
+			if typeof(part) == "Instance" and not countedActive then
+				countedActive = true
+				WACKYEFFECT_STATS.CreatedEffects = WACKYEFFECT_STATS.CreatedEffects + 1
+				WACKYEFFECT_STATS.ActiveEffects = WACKYEFFECT_STATS.ActiveEffects + 1
 			end
-			local GROWTH = SIZE - ENDSIZE
-			local TRANS = TRANSPARENCY - ENDTRANSPARENCY
-			if TYPE == "Block" then
-				EFFECT.CFrame = CFRAME * ANGLES(RAD(MRANDOM(0, 360)), RAD(MRANDOM(0, 360)), RAD(MRANDOM(0, 360)))
+		end
+
+		local function finalizeTerminatedEffect(reason)
+			if terminated or not countedActive then
+				return
+			end
+			terminated = true
+			countedActive = false
+			WACKYEFFECT_STATS.ActiveEffects = math.max(0, WACKYEFFECT_STATS.ActiveEffects - 1)
+			WACKYEFFECT_STATS.TerminatedEffects = WACKYEFFECT_STATS.TerminatedEffects + 1
+
+			if reason == "destroyed" then
+				WACKYEFFECT_STATS.DestroyedEffects = WACKYEFFECT_STATS.DestroyedEffects + 1
+			elseif reason == "external" then
+				WACKYEFFECT_STATS.ExternallyRemovedEffects = WACKYEFFECT_STATS.ExternallyRemovedEffects + 1
+			end
+		end
+
+		local function cleanupEffect()
+			if terminated then
+				return
+			end
+
+			if EFFECT == nil or typeof(EFFECT) ~= "Instance" then
+				return
+			end
+
+			if EFFECT.Parent == nil then
+				finalizeTerminatedEffect("external")
+				return
+			end
+
+			local destroyedOk, destroyErr = pcall(function()
+				EFFECT:Destroy()
+			end)
+
+			if destroyedOk and EFFECT.Parent == nil then
+				finalizeTerminatedEffect("destroyed")
+			elseif EFFECT.Parent == nil then
+				finalizeTerminatedEffect("external")
 			else
-				EFFECT.CFrame = CFRAME
-			end
-			for LOOP = 1, TIME + 1 do
-				Swait()
-				MSH.Scale = MSH.Scale - GROWTH / TIME
-				if TYPE == "Wave" then
-					MSH.Offset = VT(0, 0, -MSH.Scale.X / 8)
+				WACKYEFFECT_STATS.EffectFailures = WACKYEFFECT_STATS.EffectFailures + 1
+				if not destroyedOk and destroyErr ~= nil then
+					WACKYEFFECT_STATS.LastError = tostring(destroyErr)
+				else
+					WACKYEFFECT_STATS.LastError = "Effect Part remained parented after Destroy()"
 				end
-				EFFECT.Transparency = EFFECT.Transparency - TRANS / TIME
+			end
+		end
+
+		local ok, err = pcall(function()
+			local PLAYSSOUND = false
+			local SOUND = nil
+
+			EFFECT = CreatePart(3, Effects, MATERIAL, 0, TRANSPARENCY, BRICKC("Pearl"), "Effect", VT(1, 1, 1), true)
+			if typeof(EFFECT) ~= "Instance" then
+				error("CreatePart failed to return an Instance")
+			end
+			registerCreatedEffect(EFFECT)
+
+			if SOUNDID ~= nil and SOUNDPITCH ~= nil and SOUNDVOLUME ~= nil then
+				PLAYSSOUND = true
+				SOUND = CreateSound(SOUNDID, EFFECT, SOUNDVOLUME, SOUNDPITCH, false)
+			end
+
+			if not IsEffectPartAlive(EFFECT) then
+				return
+			end
+
+			EFFECT.Color = COLOR
+			local MSH
+			if TYPE == "Sphere" then
+				MSH = CreateMesh("SpecialMesh", EFFECT, "Sphere", "", "", SIZE, VT(0, 0, 0))
+			elseif TYPE == "Block" or TYPE == "Box" then
+				MSH = IT("BlockMesh", EFFECT)
+				MSH.Scale = SIZE
+			elseif TYPE == "Wave" then
+				MSH = CreateMesh("SpecialMesh", EFFECT, "FileMesh", "20329976", "", SIZE, VT(0, 0, -SIZE.X / 8))
+			elseif TYPE == "Ring" then
+				MSH = CreateMesh("SpecialMesh", EFFECT, "FileMesh", "559831844", "", VT(SIZE.X, SIZE.X, 0.1), VT(0, 0, 0))
+			elseif TYPE == "Slash" then
+				MSH = CreateMesh("SpecialMesh", EFFECT, "FileMesh", "662586858", "", VT(SIZE.X / 10, 0, SIZE.X / 10), VT(0, 0, 0))
+			elseif TYPE == "Round Slash" then
+				MSH = CreateMesh("SpecialMesh", EFFECT, "FileMesh", "662585058", "", VT(SIZE.X / 10, 0, SIZE.X / 10), VT(0, 0, 0))
+			elseif TYPE == "Swirl" then
+				MSH = CreateMesh("SpecialMesh", EFFECT, "FileMesh", "1051557", "", SIZE, VT(0, 0, 0))
+			elseif TYPE == "Skull" then
+				MSH = CreateMesh("SpecialMesh", EFFECT, "FileMesh", "4770583", "", SIZE, VT(0, 0, 0))
+			elseif TYPE == "Crystal" then
+				MSH = CreateMesh("SpecialMesh", EFFECT, "FileMesh", "9756362", "", SIZE, VT(0, 0, 0))
+			end
+
+			if MSH ~= nil then
+				local MOVESPEED
+				if MOVEDIRECTION ~= nil then
+					MOVESPEED = (CFRAME.p - MOVEDIRECTION).Magnitude / TIME
+				end
+				local GROWTH = SIZE - ENDSIZE
+				local TRANS = TRANSPARENCY - ENDTRANSPARENCY
 				if TYPE == "Block" then
 					EFFECT.CFrame = CFRAME * ANGLES(RAD(MRANDOM(0, 360)), RAD(MRANDOM(0, 360)), RAD(MRANDOM(0, 360)))
 				else
-					EFFECT.CFrame = EFFECT.CFrame * ANGLES(RAD(ROTATION1), RAD(ROTATION2), RAD(ROTATION3))
+					EFFECT.CFrame = CFRAME
 				end
-				if MOVEDIRECTION ~= nil then
-					local ORI = EFFECT.Orientation
-					EFFECT.CFrame = CF(EFFECT.Position, MOVEDIRECTION) * CF(0, 0, -MOVESPEED)
-					EFFECT.Orientation = ORI
-				end
-			end
-			if PLAYSSOUND == false then
-				EFFECT:remove()
-			else
-				repeat
+				for LOOP = 1, TIME do
 					Swait()
-				until SOUND.Playing == false
-				EFFECT:remove()
+					if not IsEffectPartAlive(EFFECT) then
+						return
+					end
+					MSH.Scale = MSH.Scale - GROWTH / TIME
+					if TYPE == "Wave" then
+						MSH.Offset = VT(0, 0, -MSH.Scale.X / 8)
+					end
+					EFFECT.Transparency = EFFECT.Transparency - TRANS / TIME
+					if TYPE == "Block" then
+						EFFECT.CFrame = CFRAME * ANGLES(RAD(MRANDOM(0, 360)), RAD(MRANDOM(0, 360)), RAD(MRANDOM(0, 360)))
+					else
+						EFFECT.CFrame = EFFECT.CFrame * ANGLES(RAD(ROTATION1), RAD(ROTATION2), RAD(ROTATION3))
+					end
+					if MOVEDIRECTION ~= nil then
+						local ORI = EFFECT.Orientation
+						EFFECT.CFrame = CF(EFFECT.Position, MOVEDIRECTION) * CF(0, 0, -MOVESPEED)
+						EFFECT.Orientation = ORI
+					end
+				end
 			end
-		elseif PLAYSSOUND == false then
-			EFFECT:remove()
-		else
-			repeat
-				Swait()
-			until SOUND.Playing == false
-			EFFECT:remove()
+
+			if PLAYSSOUND == true and typeof(SOUND) == "Instance" then
+				local loadWaits = 0
+				while IsEffectPartAlive(EFFECT) and SOUND.Parent ~= nil and SOUND.IsLoaded == false and loadWaits < MAX_SOUND_LOAD_WAITS do
+					Swait()
+					loadWaits = loadWaits + 1
+				end
+
+				local currentlyPlaying = false
+				pcall(function()
+					currentlyPlaying = (IsEffectPartAlive(EFFECT) and SOUND.Parent ~= nil and SOUND.Playing == true)
+				end)
+
+				if currentlyPlaying then
+					WACKYEFFECT_STATS.EffectsWaitingForSound = WACKYEFFECT_STATS.EffectsWaitingForSound + 1
+					local extraWaits = 0
+					while extraWaits < MAX_EXTRA_SOUND_WAITS do
+						if not IsEffectPartAlive(EFFECT) or SOUND.Parent == nil then
+							break
+						end
+						local stillPlaying = false
+						pcall(function()
+							stillPlaying = (SOUND.Playing == true)
+						end)
+						if not stillPlaying then
+							break
+						end
+						Swait()
+						extraWaits = extraWaits + 1
+					end
+				end
+			end
+		end)
+
+		if not ok then
+			WACKYEFFECT_STATS.EffectFailures = WACKYEFFECT_STATS.EffectFailures + 1
+			WACKYEFFECT_STATS.LastError = tostring(err)
 		end
+
+		cleanupEffect()
 	end))
 end
 function MakeForm(PART, TYPE)
@@ -494,10 +634,7 @@ function FacialShadow()
 	for i = 1, 16 do
 		local FACE = CreatePart(3, Effects, "Fabric", 0, 0 + (i - 1) / 16.2, "Dark stone grey", "FaceGradient", VT(1.01, 0.65, 1.01), false)
 		FACE.Color = C3(0, 0, 0)
-		local headMesh = Head:FindFirstChildOfClass("SpecialMesh")
-		if headMesh then
-			headMesh:Clone().Parent = FACE
-		end
+		Head:FindFirstChildOfClass("SpecialMesh"):Clone().Parent = FACE
 		CreateWeldOrSnapOrMotor("Weld", Head, Head, FACE, CF(0, 0.45 - (i - 1) / 25, 0), CF(0, 0, 0))
 		table.insert(SHADOWS, FACE)
 	end
@@ -649,7 +786,6 @@ function Intro()
 	SHADOW.Parent = Character
 	SHADOW:SetPrimaryPartCFrame(RootPart.CFrame * CF(0, -20, 5))
 	local HIT, POS = Raycast(RootPart.CFrame * CF(0, 0, 5).p, CF(RootPart.Position, RootPart.Position + VT(0, -1, 0)).lookVector, 4, Character)
-	POS = POS or (RootPart.CFrame * CF(0, -3, 5)).p
 	for i = 1, 250 do
 		Swait()
 		E = E - 0.0032
@@ -749,7 +885,6 @@ function Roar(TABLE)
 	for i = 0, 6, 0.1 / Animation_Speed do
 		Swait()
 		local HITFLOOR, HITPOS = Raycast(RootPart2.Position, CF(RootPart.Position, RootPart.Position + VT(0, -1, 0)).lookVector, 25, Character)
-		HITPOS = HITPOS or (RootPart2.Position - VT(0, 12, 0))
 		if HITFLOOR then
 			CreateFlyingDebree(HITFLOOR, CF(HITPOS), 1, VT(1, 1, 1) * MRANDOM(7, 15) / 10, 5, 60)
 		end
@@ -1376,7 +1511,6 @@ function Uppercut()
 								HUM.PlatformStand = true
 								CreateSound(260430117, ROOT, 3, MRANDOM(8, 12) / 10, false)
 								local HIT, POS = Raycast(ROOT.Position + VT(0, 5, 0), CF(RootPart.Position, RootPart.Position - VT(0, 5, 0)).lookVector, 60, HITS[E][1])
-								POS = POS or ROOT.Position
 								ROOT.CFrame = CF(POS)
 								ApplyDamage(HUM, MRANDOM(12, 18))
 								ROOT.RotVelocity = VT(MRANDOM(-25, 25), MRANDOM(-25, 25), MRANDOM(-25, 25)) * 4
@@ -1447,8 +1581,8 @@ function Uppercut()
 				Neck.C0 = Clerp(Neck.C0, NECKC0 * CF(0, 0, 0) * ANGLES(RAD(0 - 2.5 * SIN(SINE / 12)), RAD(0), RAD(0)), 1 / Animation_Speed)
 				RightShoulder.C0 = Clerp(RightShoulder.C0, CF(1.5, 0.5, 0) * ANGLES(RAD(0), RAD(0), RAD(120)) * ANGLES(RAD(0), RAD(-90), RAD(0)) * RIGHTSHOULDERC0, 1 / Animation_Speed)
 				LeftShoulder.C0 = Clerp(LeftShoulder.C0, CF(-1.5, 0.5, 0.4) * ANGLES(RAD(-25), RAD(0), RAD(45)) * LEFTSHOULDERC0, 1 / Animation_Speed)
-				RightHip.C0 = Clerp(RightHip.C0, CF(1, -1.1, -0.01) * ANGLES(RAD(0), RAD(90), RAD(0)) * ANGLES(RAD(-3), RAD(0), RAD(0)), 1 / Animation_Speed)
-				LeftHip.C0 = Clerp(LeftHip.C0, CF(-1, -1.1, -0.01) * ANGLES(RAD(0), RAD(-90), RAD(0)) * ANGLES(RAD(-3), RAD(0), RAD(0)), 1 / Animation_Speed)
+				RightHip.C0 = Clerp(RightHip.C0, CF(1, -1, -0.01) * ANGLES(RAD(0), RAD(90), RAD(0)) * ANGLES(RAD(-3), RAD(0), RAD(0)), 1 / Animation_Speed)
+				LeftHip.C0 = Clerp(LeftHip.C0, CF(-1, -1, -0.01) * ANGLES(RAD(0), RAD(-90), RAD(0)) * ANGLES(RAD(-3), RAD(0), RAD(0)), 1 / Animation_Speed)
 			end
 		until PLAYING == false
 	end
@@ -1582,17 +1716,9 @@ end))
 while true do
 	Swait()
 	script.Parent = WEAPONGUI
-	if ANIMATE then
-		ANIMATE.Parent = nil
-	end
-	if ANIMATOR then
-		for _, v in next, ANIMATOR:GetPlayingAnimationTracks() do
-			v:Stop()
-		end
-	else
-		for _, v in next, Humanoid:GetPlayingAnimationTracks() do
-			v:Stop()
-		end
+	ANIMATE.Parent = nil
+	for _, v in next, Humanoid:GetPlayingAnimationTracks() do
+		v:Stop()
 	end
 	local TORSOVELOCITY = (RootPart.Velocity * VT(1, 0, 1)).magnitude
 	local TORSOVERTICALVELOCITY = RootPart.Velocity.y
@@ -1703,12 +1829,7 @@ while true do
 			c:remove()
 		end
 	end
-	if hasCustomAsset and type(isfile) == "function" and isfile(songFile) then
-		local ok, asset = pcall(getcustomasset, songFile)
-		if ok and asset then
-			sick.SoundId = asset
-		end
-	end
+	sick.SoundId = getcustomasset("Internal.mp3")
 	sick.Looped = true
 	sick.Pitch = 1
 	sick.Volume = 1.5
@@ -1718,8 +1839,6 @@ while true do
 		Intro()
 	end
 end
---//============================================\\--
---||			                                ||--
---||			    END OF SCRIPT               ||--
---||			                                ||--
---\\============================================//--
+--//====================================================\\--
+--||			  		 END OF SCRIPT
+--\\====================================================//--
