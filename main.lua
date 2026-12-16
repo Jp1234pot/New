@@ -1578,9 +1578,6 @@ end
 
 task.wait(0.2)
 print("[THROW CHECK] TouchGui after restore:", touchGui and touchGui.Enabled)
-	if touchGui then
-    touchGui.Enabled = true
-end
 
 REPLAY = false
 ATTACK = false
