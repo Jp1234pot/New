@@ -1559,11 +1559,22 @@ function Throw()
 	end
 	 -- Always restore humanoid movement after Throw.
     Humanoid.PlatformStand = false
-    UNANCHOR = true
-	Humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
-	REPLAY = false
-	ATTACK = false
-	Rooted = false
+UNANCHOR = true
+
+task.wait(0.2)
+
+local touchGui = PlayerGui:FindFirstChild("TouchGui")
+
+print("[THROW CHECK] PlatformStand:", Humanoid.PlatformStand)
+print("[THROW CHECK] State:", Humanoid:GetState().Name)
+print("[THROW CHECK] Root anchored:", RootPart.Anchored)
+print("[THROW CHECK] WalkSpeed:", Humanoid.WalkSpeed)
+print("[THROW CHECK] TouchGui exists:", touchGui ~= nil)
+print("[THROW CHECK] TouchGui enabled:", touchGui and touchGui.Enabled)
+
+REPLAY = false
+ATTACK = false
+Rooted = false
 end
 function Uppercut()
 	ATTACK = true
