@@ -1961,7 +1961,6 @@ if Humanoid and Humanoid:IsA("Humanoid") then
 end
 
 while true do
-while true do
 	Swait()
 	script.Parent = WEAPONGUI
 	local TORSOVELOCITY = (RootPart.Velocity * VT(1, 0, 1)).magnitude
