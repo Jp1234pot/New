@@ -1571,12 +1571,16 @@ print("[THROW CHECK] Root anchored:", RootPart.Anchored)
 print("[THROW CHECK] WalkSpeed:", Humanoid.WalkSpeed)
 print("[THROW CHECK] TouchGui exists:", touchGui ~= nil)
 print("[THROW CHECK] TouchGui enabled:", touchGui and touchGui.Enabled)
-	if touchGui then
+
+if touchGui then
     touchGui.Enabled = true
 end
 
 task.wait(0.2)
 print("[THROW CHECK] TouchGui after restore:", touchGui and touchGui.Enabled)
+	if touchGui then
+    touchGui.Enabled = true
+end
 
 REPLAY = false
 ATTACK = false
