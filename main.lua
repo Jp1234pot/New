@@ -2023,12 +2023,30 @@ while true do
 			c:remove()
 		end
 	end
-	sick.SoundId = getcustomasset("Internal.mp3")
-	sick.Looped = true
-	sick.Pitch = 1
-	sick.Volume = 1.5
-	sick.Parent = Character
-	sick.Playing = PLAYSONG
+	-- Audio stuff
+local customTrackAsset
+
+if type(getcustomasset) == "function" then
+    local okAsset, assetOrErr = pcall(getcustomasset, "Internal.mp3")
+
+    if okAsset and type(assetOrErr) == "string" then
+        customTrackAsset = assetOrErr
+    else
+        warn("[Audio Init] Asset resolution failed:", tostring(assetOrErr))
+    end
+else
+    warn("[Audio Init] getcustomasset is unavailable")
+end
+
+if customTrackAsset then
+    sick.SoundId = customTrackAsset
+end
+
+sick.Looped = true
+sick.Pitch = 1
+sick.Volume = 1.5
+sick.Parent = Character
+sick.Playing = PLAYSONG
 	if EQUIPPED == false then
     Intro()
 
