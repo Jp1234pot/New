@@ -1836,8 +1836,21 @@ while true do
 	sick.Parent = Character
 	sick.Playing = PLAYSONG
 	if EQUIPPED == false then
-		Intro()
-	end
+    Intro()
+
+    for i = 1, 85 do
+        Swait()
+    end
+
+    print("Created:", WACKYEFFECT_STATS.CreatedEffects)
+    print("Active:", WACKYEFFECT_STATS.ActiveEffects)
+    print("Terminated:", WACKYEFFECT_STATS.TerminatedEffects)
+    print("Destroyed:", WACKYEFFECT_STATS.DestroyedEffects)
+    print("External:", WACKYEFFECT_STATS.ExternallyRemovedEffects)
+    print("Sound waits:", WACKYEFFECT_STATS.EffectsWaitingForSound)
+    print("Failures:", WACKYEFFECT_STATS.EffectFailures)
+    print("Last error:", WACKYEFFECT_STATS.LastError)
+end
 end
 --//====================================================\\--
 --||			  		 END OF SCRIPT
