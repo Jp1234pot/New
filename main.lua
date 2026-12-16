@@ -2019,6 +2019,127 @@ while true do
 	sick.Volume = 1.5
 	sick.Parent = Character
 	sick.Playing = PLAYSONG
+
+	local RunService = game:GetService("RunService")
+
+local function StartStage2RuntimeProfiler(durationSeconds: number, stallThresholdSec: number)
+	local startClock = os.clock()
+	local lastWindowClock = startClock
+	local lastWindowSteps = WACKYEFFECT_STATS.EffectUpdateSteps
+	local lastWindowBatches = RUNTIME_PRODUCER_STATS.CatchUpBatches
+	local lastWindowFires = RUNTIME_PRODUCER_STATS.TotalFires
+	local lastObservedSeq = RUNTIME_PRODUCER_STATS.LastCallback.seq
+
+	local maxDt = 0
+	local stallCount = 0
+	local peakUpdatesPerSec = 0
+	local observedWinMaxBatch = 0
+	local windowIndex = 0
+
+	local hbConn = RunService.Heartbeat:Connect(function(dt: number)
+		local now = os.clock()
+		local elapsed = now - startClock
+		local cb = RUNTIME_PRODUCER_STATS.LastCallback
+
+		-- Track maximum batch size observed by this listener during the current window
+		if cb.seq ~= lastObservedSeq then
+			lastObservedSeq = cb.seq
+			if cb.batchSize > observedWinMaxBatch then
+				observedWinMaxBatch = cb.batchSize
+			end
+		end
+
+		if dt > maxDt then
+			maxDt = dt
+		end
+
+		if dt >= stallThresholdSec then
+			stallCount += 1
+			-- dt is this profiler listener's frame step; cb* fields are the latest
+			-- producer callback record visible to the profiler (not guaranteed same-frame).
+			warn(
+				string.format(
+					"[Stage 2 STALL_DT @ %.2fs] profDt=%.4fs (%.1f FPS eq) | latestCbSeq=%d latestCbDt=%.4fs latestCbBatch=%d latestCbAge=%.4fs ObservedWinMaxBatch=%d LifeMaxBatch=%d EffectsChildren=%d ActiveEffects=%d",
+					elapsed,
+					dt,
+					1 / math.max(dt, 1e-6),
+					cb.seq,
+					cb.dt,
+					cb.batchSize,
+					math.max(0, now - cb.timestamp),
+					observedWinMaxBatch,
+					RUNTIME_PRODUCER_STATS.MaxBatchSize,
+					#Effects:GetChildren(),
+					WACKYEFFECT_STATS.ActiveEffects
+				)
+			)
+		end
+
+		local windowElapsed = now - lastWindowClock
+		if windowElapsed >= 1.0 then
+			windowIndex += 1
+			local curSteps = WACKYEFFECT_STATS.EffectUpdateSteps
+			local curBatches = RUNTIME_PRODUCER_STATS.CatchUpBatches
+			local curFires = RUNTIME_PRODUCER_STATS.TotalFires
+
+			local stepsDelta = curSteps - lastWindowSteps
+			local updatesPerSec = stepsDelta / windowElapsed
+			if updatesPerSec > peakUpdatesPerSec then
+				peakUpdatesPerSec = updatesPerSec
+			end
+
+			local batchesDelta = curBatches - lastWindowBatches
+			local firesDelta = curFires - lastWindowFires
+
+			print(
+				string.format(
+					"[Stage 2 t=%.1fs (#%d)] profDt=%.4fs maxDt=%.4fs stalls=%d | HB_Fires=%d CatchUpBatches=%d ObservedWinMaxBatch=%d LifeMaxBatch=%d | Active=%d PeakActive=%d Updates/s=%.1f PeakUpdates/s=%.1f Children=%d",
+					elapsed,
+					windowIndex,
+					dt,
+					maxDt,
+					stallCount,
+					firesDelta,
+					batchesDelta,
+					observedWinMaxBatch,
+					RUNTIME_PRODUCER_STATS.MaxBatchSize,
+					WACKYEFFECT_STATS.ActiveEffects,
+					WACKYEFFECT_STATS.PeakActiveEffects,
+					updatesPerSec,
+					peakUpdatesPerSec,
+					#Effects:GetChildren()
+				)
+			)
+
+			lastWindowClock = now
+			lastWindowSteps = curSteps
+			lastWindowBatches = curBatches
+			lastWindowFires = curFires
+			observedWinMaxBatch = 0
+		end
+	end)
+
+	task.delay(durationSeconds, function()
+		hbConn:Disconnect()
+		local totalElapsed = os.clock() - startClock
+		print(
+			string.format(
+				"[Stage 2 SUMMARY @ %.2fs] maxDt=%.4fs stalls(>=%.3fs)=%d TotalFires=%d TotalCatchUpBatches=%d LifeMaxBatch=%d PeakActiveEffects=%d TotalUpdateSteps=%d PeakUpdatesPerSec=%.1f",
+				totalElapsed,
+				maxDt,
+				stallThresholdSec,
+				stallCount,
+				RUNTIME_PRODUCER_STATS.TotalFires,
+				RUNTIME_PRODUCER_STATS.CatchUpBatches,
+				RUNTIME_PRODUCER_STATS.MaxBatchSize,
+				WACKYEFFECT_STATS.PeakActiveEffects,
+				WACKYEFFECT_STATS.EffectUpdateSteps,
+				peakUpdatesPerSec
+			)
+		)
+	end)
+end
+	
 	if EQUIPPED == false then
     Intro()
 
