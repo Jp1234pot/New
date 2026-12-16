@@ -995,7 +995,9 @@ function Intro()
 	SHADOW.Parent = Character
 	SHADOW:SetPrimaryPartCFrame(RootPart.CFrame * CF(0, -20, 5))
 	local HIT, POS = Raycast(RootPart.CFrame * CF(0, 0, 5).p, CF(RootPart.Position, RootPart.Position + VT(0, -1, 0)).lookVector, 4, Character)
-	for i = 1, 250 do
+	local INTRO_EFFECT_COUNT = 50
+
+for i = 1, INTRO_EFFECT_COUNT do
 		Swait()
 		E = E - 0.0032
 		local AREA = CF(POS) * ANGLES(RAD(0), RAD(MRANDOM(0, 360)), RAD(0)) * CF(0, 0, MRANDOM(2, 18))
