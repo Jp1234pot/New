@@ -6,8 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local FakeMouseModule = require(ReplicatedStorage:WaitForChild("FakeMouse"))
-local localPlayer = Players.LocalPlayer
-assert(localPlayer ~= nil, "Expected LocalPlayer")
+assert(Players.LocalPlayer ~= nil, "Expected LocalPlayer")
 
 local TEST_TIMEOUT_SEC = 0.25
 
@@ -58,10 +57,13 @@ local function assertSuccessfulBind(snap)
 end
 
 local function runScenario1(): Scenario1Report
-	local originalCharacter: Model? = localPlayer.Character
+	local currentTestCharacter: Model? = nil
 	local bridge = FakeMouseModule.createBridge({
 		autoBind = false,
 		remoteWaitTimeout = TEST_TIMEOUT_SEC,
+		isCurrentCharacter = function(character: Model): boolean
+			return currentTestCharacter == character
+		end,
 	})
 	local createdModels: { Model } = {}
 	local cleanupErrors: { string } = {}
@@ -86,13 +88,6 @@ local function runScenario1(): Scenario1Report
 		recordCleanup("shutdown", function()
 			bridge.shutdown()
 		end)
-		recordCleanup("restoreCharacter", function()
-			if originalCharacter and originalCharacter.Parent ~= nil then
-				localPlayer.Character = originalCharacter
-			elseif localPlayer.Character ~= nil and table.find(createdModels, localPlayer.Character) ~= nil then
-				localPlayer.Character = nil
-			end
-		end)
 		for i = #createdModels, 1, -1 do
 			local model = createdModels[i]
 			createdModels[i] = nil
@@ -108,7 +103,7 @@ local function runScenario1(): Scenario1Report
 		-- Test A: Both remotes absent -> REMOTE_TIMEOUT
 		do
 			local charA = trackModel(makeTestCharacter("Scenario1_TestA"))
-			localPlayer.Character = charA
+			currentTestCharacter = charA
 			assert(bridge.bindNow(charA) == "REMOTE_TIMEOUT", "Test A failed")
 			assertFailedBind(bridge.getSnapshot(), "REMOTE_TIMEOUT")
 		end
@@ -119,7 +114,7 @@ local function runScenario1(): Scenario1Report
 			local ev = Instance.new("RemoteEvent")
 			ev.Name = "UserInputEvent"
 			ev.Parent = charB
-			localPlayer.Character = charB
+			currentTestCharacter = charB
 			assert(bridge.bindNow(charB) == "REMOTE_TIMEOUT", "Test B failed")
 			assertFailedBind(bridge.getSnapshot(), "REMOTE_TIMEOUT")
 		end
@@ -130,7 +125,7 @@ local function runScenario1(): Scenario1Report
 			local wrongRemote = Instance.new("Folder")
 			wrongRemote.Name = "UserInputEvent"
 			wrongRemote.Parent = charC
-			localPlayer.Character = charC
+			currentTestCharacter = charC
 			assert(bridge.bindNow(charC) == "INVALID_REMOTE", "Test C failed")
 			assertFailedBind(bridge.getSnapshot(), "INVALID_REMOTE")
 		end
@@ -139,7 +134,7 @@ local function runScenario1(): Scenario1Report
 		do
 			local charD1 = trackModel(makeTestCharacter("Scenario1_TestD1"))
 			local charD2 = trackModel(makeTestCharacter("Scenario1_TestD2"))
-			localPlayer.Character = charD1
+			currentTestCharacter = charD1
 
 			local completedOutcome: string? = nil
 			task.spawn(function()
@@ -147,7 +142,7 @@ local function runScenario1(): Scenario1Report
 			end)
 
 			task.wait(0.05)
-			localPlayer.Character = charD2
+			currentTestCharacter = charD2
 			task.spawn(function()
 				replacementOutcome = bridge.bindNow(charD2)
 			end)
@@ -171,7 +166,7 @@ local function runScenario1(): Scenario1Report
 			fn.Name = "GetClientProperty"
 			fn.Parent = charE
 
-			localPlayer.Character = charE
+			currentTestCharacter = charE
 			assert(bridge.bindNow(charE) == "BOUND", "Test E failed")
 			assertSuccessfulBind(bridge.getSnapshot())
 		end
