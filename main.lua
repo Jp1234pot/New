@@ -1493,13 +1493,13 @@ function Throw()
 			end))
 			local UNDO = FacialShadow()
 			CreateSound(765590102, Torso, 2, MRANDOM(8, 12) / 10, false)
-			throwKeyConn = Mouse.KeyDown:connect(function(NEWKEY)
-    if NEWKEY == "e" then
-        throwKeyConn:Disconnect()
-        throwKeyConn = nil
-        PLAYING = true
-    end
-end)
+						throwKeyConn = Mouse.KeyDown:connect(function(NEWKEY)
+				if NEWKEY == "e" then
+					throwKeyConn:Disconnect()
+					throwKeyConn = nil
+					PLAYING = true
+				end
+			end)
 			for i = 0, 2, 0.1 / Animation_Speed do
 				Swait()
 				if PLAYING == true then
@@ -1519,10 +1519,10 @@ end)
 				RightHip.C0 = Clerp(RightHip.C0, CF(1, -0.5, -0.5) * ANGLES(RAD(0), RAD(90), RAD(0)) * ANGLES(RAD(-8), RAD(0), RAD(0)), 1 / Animation_Speed)
 				LeftHip.C0 = Clerp(LeftHip.C0, CF(-1, -0.5, -0.5) * ANGLES(RAD(0), RAD(-90), RAD(0)) * ANGLES(RAD(-8), RAD(0), RAD(0)), 1 / Animation_Speed)
 			end
-			if throwKeyConn then
-    throwKeyConn:Disconnect()
-    throwKeyConn = nil
-end
+						if throwKeyConn then
+				throwKeyConn:Disconnect()
+				throwKeyConn = nil
+			end
 			if PLAYING == true then
 				for i = 0, 0.3, 0.1 / Animation_Speed do
 					Swait()
@@ -1813,10 +1813,10 @@ function Uppercut()
 			end
 		until PLAYING == false
 	end
-	if uppercutKeyConn then
-    uppercutKeyConn:Disconnect()
-    uppercutKeyConn = nil
-end
+		if uppercutKeyConn then
+		uppercutKeyConn:Disconnect()
+		uppercutKeyConn = nil
+	end
 	if HITTING > 4 then
 		CreateSound(1535994137, Head, 10, 1, false)
 		for i = 0, 2.4, 0.1 / Animation_Speed do
@@ -2110,3 +2110,4 @@ end
 --//====================================================\\--
 --||			  		 END OF SCRIPT
 --\\====================================================//--
+2
