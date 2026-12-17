@@ -11,6 +11,7 @@ export type BindOutcome = "BOUND" | "SUPERSEDED" | "REMOTE_TIMEOUT" | "INVALID_R
 export type BridgeConfig = {
 	autoBind: boolean?,
 	remoteWaitTimeout: number?,
+	isCurrentCharacter: ((Model) -> boolean)?,
 }
 
 export type TrackedSoundEntry = {
@@ -88,6 +89,9 @@ local function createBridge(config: BridgeConfig?): BridgeController
 	local cfg: BridgeConfig = config or {}
 	local autoBind = if cfg.autoBind == nil then true else cfg.autoBind
 	local remoteWaitTimeout = cfg.remoteWaitTimeout or DEFAULT_REMOTE_WAIT_TIMEOUT
+	local isCurrentCharacter = cfg.isCurrentCharacter or function(character: Model): boolean
+		return localPlayer.Character == character
+	end
 
 	local localPlayer = Players.LocalPlayer
 	assert(localPlayer ~= nil, "Expected LocalPlayer for FakeMouse bridge")
@@ -164,7 +168,7 @@ local function createBridge(config: BridgeConfig?): BridgeController
 		if destroyed or generation ~= bindGeneration then
 			return false
 		end
-		if localPlayer.Character ~= character then
+		if not isCurrentCharacter(character) then
 			return false
 		end
 		if character.Parent == nil or not character:IsDescendantOf(workspace) then
@@ -483,7 +487,7 @@ local function createBridge(config: BridgeConfig?): BridgeController
 		if destroyed or generation ~= bindGeneration then
 			return nil, nil, "SUPERSEDED"
 		end
-		if localPlayer.Character ~= character or character.Parent == nil then
+		if not isCurrentCharacter(character) or character.Parent == nil then
 			return nil, nil, "INVALID_STATE"
 		end
 		if not rawEvent then
@@ -497,7 +501,7 @@ local function createBridge(config: BridgeConfig?): BridgeController
 		if destroyed or generation ~= bindGeneration then
 			return nil, nil, "SUPERSEDED"
 		end
-		if localPlayer.Character ~= character or character.Parent == nil then
+		if not isCurrentCharacter(character) or character.Parent == nil then
 			return nil, nil, "INVALID_STATE"
 		end
 		if not rawFunc then
