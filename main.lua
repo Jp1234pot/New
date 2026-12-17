@@ -942,7 +942,22 @@ function ApplyAoE(POSITION, RANGE, MINDMG, MAXDMG, FLING, INSTAKILL)
 	end
 end
 local Disable_Jump = false
+
 function Intro()
+	
+	local IntroRightShoulderC0 = RightShoulder.C0
+	local IntroLeftShoulderC0 = LeftShoulder.C0
+	local IntroRightShoulderC1 = RightShoulder.C1
+	local IntroLeftShoulderC1 = LeftShoulder.C1
+
+	RightShoulder.Transform = CFrame.identity
+	LeftShoulder.Transform = CFrame.identity
+
+	RightShoulder.C0 = IntroRightShoulderC0
+	LeftShoulder.C0 = IntroLeftShoulderC0
+	RightShoulder.C1 = IntroRightShoulderC1
+	LeftShoulder.C1 = IntroLeftShoulderC1
+	
 	EQUIPPED = true
 	ATTACK = true
 	Rooted = true
@@ -974,8 +989,6 @@ function Intro()
 			end
 			RootJoint.C0 = Clerp(RootJoint.C0, ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(-5), RAD(0), RAD(-35)), 1 / Animation_Speed)
 			Neck.C0 = Clerp(Neck.C0, NECKC0 * CF(0, 0, 0) * ANGLES(RAD(0), RAD(0), RAD(35)), 1 / Animation_Speed)
-			RightShoulder.C0 = Clerp(RightShoulder.C0, CF(1.5, 0.5, 0) * ANGLES(RAD(-1), RAD(0), RAD(3)) * RIGHTSHOULDERC0, 1 / Animation_Speed)
-			LeftShoulder.C0 = Clerp(LeftShoulder.C0, CF(-1.5, 0.5, 0) * ANGLES(RAD(-1), RAD(0), RAD(-3)) * LEFTSHOULDERC0, 1 / Animation_Speed)
 			RightHip.C0 = Clerp(RightHip.C0, CF(1, -1, -0.01) * ANGLES(RAD(-12), RAD(80), RAD(0)) * ANGLES(RAD(-2), RAD(0), RAD(0)), 1 / Animation_Speed)
 			LeftHip.C0 = Clerp(LeftHip.C0, CF(-1, -1, -0.01) * ANGLES(RAD(0), RAD(-60), RAD(0)) * ANGLES(RAD(-2), RAD(0), RAD(0)), 1 / Animation_Speed)
 		until ATTACK == false
@@ -1038,6 +1051,11 @@ for i = 1, INTRO_EFFECT_COUNT do
 		RightHip2.C0 = Clerp(RightHip2.C0, CF(1 * SIZE, -0.7 * SIZE, -0.5 * SIZE) * ANGLES(RAD(-25), RAD(80), RAD(0)) * ANGLES(RAD(-1 * SIN(SINE / 6)), RAD(0), RAD(0)), 1 / Animation_Speed)
 		LeftHip2.C0 = Clerp(LeftHip2.C0, CF(-1 * SIZE, -0.7 * SIZE, -0.5 * SIZE) * ANGLES(RAD(-25), RAD(-80), RAD(0)) * ANGLES(RAD(-1 * SIN(SINE / 6)), RAD(0), RAD(0)), 1 / Animation_Speed)
 	end
+		RightShoulder.C0 = IntroRightShoulderC0
+	LeftShoulder.C0 = IntroLeftShoulderC0
+	RightShoulder.C1 = IntroRightShoulderC1
+	LeftShoulder.C1 = IntroLeftShoulderC1
+	
 	ATTACK = false
 	Rooted = false
 end
