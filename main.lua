@@ -2027,6 +2027,82 @@ if Humanoid and Humanoid:IsA("Humanoid") then
     end
 end
 
+local LightingService = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
+
+local SHADOW_LIGHT = Instance.new("PointLight")
+SHADOW_LIGHT.Name = "ShadowAmbientLight"
+SHADOW_LIGHT.Color = C3(0.88, 0.94, 1)
+SHADOW_LIGHT.Brightness = 0
+SHADOW_LIGHT.Range = 12
+SHADOW_LIGHT.Shadows = false
+SHADOW_LIGHT.Parent = RootPart2
+
+local AFTERIMAGE_INTERVAL = 7
+local AFTERIMAGE_DISTANCE = 0.85
+local AFTERIMAGE_LIFETIME = 0.32
+local AFTERIMAGE_TRANSPARENCY = 0.28
+
+local AFTERIMAGE_FRAME = 0
+local LAST_AFTERIMAGE_POSITION = RootPart2.Position
+
+local function CreateShadowAfterimage()
+    local GHOST = Instance.new("Model")
+    GHOST.Name = "ShadowAfterimage"
+
+    local GHOST_PARTS = {}
+
+    for _, PART in ipairs(SHADOW:GetChildren()) do
+        if PART:IsA("BasePart") then
+            local COPY = PART:Clone()
+
+            for _, CHILD in ipairs(COPY:GetChildren()) do
+                if not CHILD:IsA("DataModelMesh") then
+                    CHILD:Destroy()
+                end
+            end
+
+            COPY.Anchored = true
+            COPY.CanCollide = false
+            COPY.CanTouch = false
+            COPY.CanQuery = false
+            COPY.CastShadow = false
+            COPY.Material = Enum.Material.Neon
+            COPY.Color = C3(1, 1, 1)
+
+            COPY.Transparency = math.clamp(
+                PART.Transparency + AFTERIMAGE_TRANSPARENCY,
+                0,
+                0.96
+            )
+
+            COPY.Parent = GHOST
+            table.insert(GHOST_PARTS, COPY)
+        end
+    end
+
+    if #GHOST_PARTS == 0 then
+        GHOST:Destroy()
+        return
+    end
+
+    GHOST.Parent = workspace
+
+    for _, PART in ipairs(GHOST_PARTS) do
+        TweenService:Create(
+            PART,
+            TweenInfo.new(
+                AFTERIMAGE_LIFETIME,
+                Enum.EasingStyle.Quad,
+                Enum.EasingDirection.Out
+            ),
+            {Transparency = 1}
+        ):Play()
+    end
+
+    Debris:AddItem(GHOST, AFTERIMAGE_LIFETIME + 0.05)
+end
+
 while true do
 	Swait()
 	script.Parent = WEAPONGUI
@@ -2113,6 +2189,42 @@ while true do
 	if ATTACK == false then
 		RootPart2.CFrame = Clerp(RootPart2.CFrame, RootPart.CFrame * CF(0, 6, 5), 0.1)
 	end
+
+AFTERIMAGE_FRAME = AFTERIMAGE_FRAME + 1
+
+if AFTERIMAGE_FRAME >= AFTERIMAGE_INTERVAL then
+    AFTERIMAGE_FRAME = 0
+
+    local CURRENT_POSITION = RootPart2.Position
+
+    if (CURRENT_POSITION - LAST_AFTERIMAGE_POSITION).Magnitude >= AFTERIMAGE_DISTANCE then
+        CreateShadowAfterimage()
+        LAST_AFTERIMAGE_POSITION = CURRENT_POSITION
+    end
+end
+
+local AMBIENT = LightingService.Ambient
+local OUTDOOR = LightingService.OutdoorAmbient
+
+local AMBIENT_LEVEL = (
+    AMBIENT.R + AMBIENT.G + AMBIENT.B +
+    OUTDOOR.R + OUTDOOR.G + OUTDOOR.B
+) / 6
+
+local SCENE_LIGHT_LEVEL = AMBIENT_LEVEL *
+    math.max(LightingService.Brightness, 0.25)
+
+local DARKNESS = math.clamp(
+    (0.65 - SCENE_LIGHT_LEVEL) / 0.65,
+    0,
+    1
+)
+
+local TARGET_LIGHT = DARKNESS * 0.4
+
+SHADOW_LIGHT.Brightness = SHADOW_LIGHT.Brightness +
+    (TARGET_LIGHT - SHADOW_LIGHT.Brightness) * 0.08
+
 	unanchor()
 	RootPart2.Anchored = true
 	Humanoid.MaxHealth = 200
