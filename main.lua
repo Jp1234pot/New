@@ -997,7 +997,7 @@ for i = 1, INTRO_EFFECT_COUNT do
 			Size = VT(1, 1, 1),
 			Size2 = VT(0, 45, 0),
 			Transparency = 0,
-			Transparency2 = 0,
+			Transparency2 = 1,
 			CFrame = AREA,
 			MoveToPos = AREA.p + VT(0, MRANDOM(35, 160), 0),
 			RotationX = 0,
@@ -1100,7 +1100,7 @@ function Roar(TABLE)
 			RotationY = 5,
 			RotationZ = 0,
 			Material = "Neon",
-			Color = C3(1, 1, 1),
+			Color = ROCK_COLOR,
 			SoundID = nil,
 			SoundPitch = nil,
 			SoundVolume = nil
@@ -1171,7 +1171,7 @@ function Punch()
 			RotationY = 0,
 			RotationZ = 0,
 			Material = "Neon",
-			Color = C3(1, 1, 1),
+			Color = ROCK_COLOR,
 			SoundID = nil,
 			SoundPitch = nil,
 			SoundVolume = nil
@@ -1230,7 +1230,7 @@ function Punch()
 			RotationY = 0,
 			RotationZ = 0,
 			Material = "Neon",
-			Color = C3(1, 1, 1),
+			Color = ROCK_COLOR,
 			SoundID = nil,
 			SoundPitch = nil,
 			SoundVolume = nil
@@ -1350,7 +1350,7 @@ function Throw()
 			RotationY = 0,
 			RotationZ = 0,
 			Material = "Neon",
-			Color = C3(1, 1, 1),
+			Color = ROCK_COLOR,
 			SoundID = nil,
 			SoundPitch = nil,
 			SoundVolume = nil
@@ -1412,13 +1412,42 @@ function Throw()
 			coroutine.resume(coroutine.create(function()
 				local ROCKS = MRANDOM(8, 13)
 				for i = 1, ROCKS do
-					local DEBREEPART = CreatePart(3, Effects, FLOOR.Material, 0, 0, FLOOR.BrickColor, "Debree", VT(1, 1, 1) * MRANDOM(2, 7), true)
+					
+local DEBREEPART = CreatePart(3, Effects, FLOOR.Material, 0, 0, FLOOR.BrickColor, "Debree", VT(1, 1, 1) * MRANDOM(2, 7), true)
+
+local STYLE = MRANDOM(1, 100)
+local ROCK_COLOR = FLOOR.Color
+local ROCK_MATERIAL = FLOOR.Material
+local ROCK_TRANSPARENCY = 0
+
+if STYLE > 60 and STYLE <= 85 then
+	-- Energy-infused stone
+	ROCK_COLOR = C3(0.65, 0.82, 1)
+elseif STYLE > 85 then
+	-- Spectral fragment
+	ROCK_COLOR = C3(0.85, 0.93, 1)
+	ROCK_MATERIAL = Enum.Material.Neon
+	ROCK_TRANSPARENCY = 0.2
+end
+
+DEBREEPART.Color = ROCK_COLOR
+DEBREEPART.Material = ROCK_MATERIAL
+DEBREEPART.Transparency = ROCK_TRANSPARENCY
+
+if STYLE > 60 then
+	local GLOW = Instance.new("PointLight")
+	GLOW.Color = ROCK_COLOR
+	GLOW.Brightness = STYLE > 85 and 1.5 or 0.7
+	GLOW.Range = STYLE > 85 and 9 or 6
+	GLOW.Parent = DEBREEPART
+end
 					DEBREEPART.CFrame = CF(RootPart.Position - VT(0, 7, 0)) * ANGLES(RAD(0), RAD(360 / ROCKS * i), RAD(0)) * CF(0, 0, MRANDOM(20, 28)) * ANGLES(RAD(MRANDOM(0, 360)), RAD(MRANDOM(0, 360)), RAD(MRANDOM(0, 360)))
 					table.insert(DEBREE, {
-						DEBREEPART,
-						DEBREEPART.Orientation,
-						CF(DEBREEPART.Position + VT(0, MRANDOM(3, 7) + 8, 0))
-					})
+	DEBREEPART,
+	DEBREEPART.Orientation,
+	CF(DEBREEPART.Position + VT(0, MRANDOM(3, 7) + 8, 0)),
+	ROCK_COLOR
+})
 				end
 				repeat
 					Swait()
@@ -1462,7 +1491,7 @@ function Throw()
 									RotationY = 0,
 									RotationZ = 0,
 									Material = "Neon",
-									Color = C3(1, 1, 1),
+									Color = ROCK_COLOR,
 									SoundID = nil,
 									SoundPitch = nil,
 									SoundVolume = nil
@@ -1625,7 +1654,7 @@ function Uppercut()
 			RotationY = 0,
 			RotationZ = 0,
 			Material = "Neon",
-			Color = C3(1, 1, 1),
+			Color = ROCK_COLOR,
 			SoundID = nil,
 			SoundPitch = nil,
 			SoundVolume = nil
@@ -1702,7 +1731,7 @@ function Uppercut()
 			RotationY = 0,
 			RotationZ = 0,
 			Material = "Neon",
-			Color = C3(1, 1, 1),
+			Color = ROCK_COLOR,
 			SoundID = nil,
 			SoundPitch = nil,
 			SoundVolume = nil
