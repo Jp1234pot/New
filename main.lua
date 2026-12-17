@@ -46,7 +46,8 @@ RightShoulder = Torso["Right Shoulder"]
 LeftShoulder = Torso["Left Shoulder"]
 RightHip = Torso["Right Hip"]
 LeftHip = Torso["Left Hip"]
-local sick = Instance.new("Sound", Character)
+local SoundService = game:GetService("SoundService")
+local sick = Instance.new("Sound", SoundService)
 IT = Instance.new
 CF = CFrame.new
 VT = Vector3.new
@@ -88,6 +89,7 @@ ROBLOXIDLEANIMATION.Name = "Roblox Idle Animation"
 ROBLOXIDLEANIMATION.AnimationId = "http://www.roblox.com/asset/?id=180435571"
 local WEAPONGUI = IT("ScreenGui", PlayerGui)
 WEAPONGUI.Name = "Weapon GUI"
+WEAPONGUI.ResetOnSpawn = false
 script.Parent = WEAPONGUI
 Character.Archivable = true
 local SHADOW = Character:Clone()
@@ -110,6 +112,10 @@ Character.Archivable = false
 SHADOW.Name = Player.Name .. "'s War"
 local Effects = IT("Folder", Character)
 Effects.Name = "Effects"
+local CharacterGeneration = 1
+local CharacterActive = true
+local CharacterConnections = {}
+local ActiveShadow = SHADOW
 local ANIMATOR = Humanoid.Animator
 local ANIMATE = Character.Animate
 local UNANCHOR = true
@@ -879,12 +885,13 @@ LeftHip2.C0 = CF(-1 * SIZE, -1 * SIZE, 0 * SIZE) * ANGLES(RAD(0), RAD(-90), RAD(
 RightHip2.C1 = CF(0.5 * SIZE, 1 * SIZE, 0 * SIZE) * ANGLES(RAD(0), RAD(90), RAD(0)) * ANGLES(RAD(0), RAD(0), RAD(0))
 LeftHip2.C1 = CF(-0.5 * SIZE, 1 * SIZE, 0 * SIZE) * ANGLES(RAD(0), RAD(-90), RAD(0)) * ANGLES(RAD(0), RAD(0), RAD(0))
 Head2.Size = VT(1, 1, 1) * SIZE
-RootJoint2.Parent = RootPart
-Neck2.Parent = Torso
-RightShoulder2.Parent = Torso
-LeftShoulder2.Parent = Torso
-RightHip2.Parent = Torso
-LeftHip2.Parent = Torso
+
+RootJoint2.Parent = RootPart2
+Neck2.Parent = Torso2
+RightShoulder2.Parent = Torso2
+LeftShoulder2.Parent = Torso2
+RightHip2.Parent = Torso2
+LeftHip2.Parent = Torso2
 local SKILLTEXTCOLOR = C3(1, 1, 1)
 local SKILLFONT = "Fantasy"
 local SKILLTEXTSIZE = 6
@@ -972,6 +979,24 @@ function Intro()
 	EQUIPPED = true
 	ATTACK = true
 	Rooted = true
+
+	local ShoulderLock = true
+
+coroutine.resume(coroutine.create(function()
+    while ShoulderLock do
+        Swait()
+
+        RightShoulder.C0 = IntroRightShoulderC0
+        LeftShoulder.C0 = IntroLeftShoulderC0
+
+        RightShoulder.C1 = IntroRightShoulderC1
+        LeftShoulder.C1 = IntroLeftShoulderC1
+
+        RightShoulder.Transform = CFrame.identity
+        LeftShoulder.Transform = CFrame.identity
+    end
+end))
+	
 	if Rooted == false then
 		Disable_Jump = false
 		Humanoid.WalkSpeed = Speed
@@ -2026,9 +2051,9 @@ end
 sick.Looped = true
 sick.Pitch = 1
 sick.Volume = 1.5
-sick.Parent = Character
 sick.Playing = PLAYSONG
 if EQUIPPED == false then
+	ShoulderLock = false
 	Intro()
 
 	for i = 1, 85 do
@@ -2122,9 +2147,20 @@ local function CreateShadowAfterimage()
 end
 
 while true do
-	Swait()
-	script.Parent = WEAPONGUI
-	local TORSOVELOCITY = (RootPart.Velocity * VT(1, 0, 1)).magnitude
+    Swait()
+
+    if not CharacterActive
+        or not Character
+        or not Character.Parent
+        or not Humanoid
+        or not RootPart
+        or not SHADOW
+        or not SHADOW.Parent then
+        continue
+    end
+
+    -- Existing animation loop remains here.
+end
 	local TORSOVERTICALVELOCITY = RootPart.Velocity.y
 	local HITFLOOR = Raycast(RootPart.Position, CF(RootPart.Position, RootPart.Position + VT(0, -1, 0)).lookVector, 4, Character)
 	local WALKSPEEDVALUE = 4
@@ -2245,8 +2281,6 @@ SHADOW_LIGHT.Brightness = SHADOW_LIGHT.Brightness +
 
 	unanchor()
 	RootPart2.Anchored = true
-	Humanoid.MaxHealth = 200
-	Humanoid.Health = 200
 	if Rooted == false then
 		Disable_Jump = false
 		Humanoid.WalkSpeed = Speed
