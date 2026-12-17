@@ -2017,6 +2017,18 @@ sick.Pitch = 1
 sick.Volume = 1.5
 sick.Parent = Character
 sick.Playing = PLAYSONG
+
+-- Disable default character animations once.
+if ANIMATE and ANIMATE:IsA("LocalScript") then
+    ANIMATE.Parent = nil
+end
+-- Supposedly stop any tracks that is already playing.
+if Humanoid and Humanoid:IsA("Humanoid") then
+    for _, track in next, Humanoid:GetPlayingAnimationTracks() do
+        track:Stop()
+    end
+end
+
 if EQUIPPED == false then
 	Intro()
 
@@ -2032,17 +2044,6 @@ if EQUIPPED == false then
 	print("Sound waits:", WACKYEFFECT_STATS.EffectsWaitingForSound)
 	print("Failures:", WACKYEFFECT_STATS.EffectFailures)
 	print("Last error:", WACKYEFFECT_STATS.LastError)
-end
--- Disable default character animations once.
-if ANIMATE and ANIMATE:IsA("LocalScript") then
-    ANIMATE.Parent = nil
-end
-
--- Supposedly stop any tracks that is already playing.
-if Humanoid and Humanoid:IsA("Humanoid") then
-    for _, track in next, Humanoid:GetPlayingAnimationTracks() do
-        track:Stop()
-    end
 end
 
 local LightingService = game:GetService("Lighting")
