@@ -1,9 +1,10 @@
 -- gObl00x Notification
-game:GetService("StarterGui"):SetCore("SendNotification", { 
-	Title = "gOb scripts";
-	Text = "This Convert Is by gOb..";
-	Icon = "rbxthumb://type=Asset&id=126389658690593&w=150&h=150"})
-Duration = 15;
+game:GetService("StarterGui"):SetCore("SendNotification", {
+    Title = "gOb scripts";
+    Text = "This Convert Is by gOb..";
+    Icon = "rbxthumb://type=Asset&id=126389658690593&w=150&h=150";
+    Duration = 15;
+})
 ----------------------------------------------------------------
 -- This edit/convert is by gObl00x ( random_hacke6 *RobloxUser* )--------------------
 -- Credits to SHACKLUSTER ---------
@@ -1493,7 +1494,7 @@ function Throw()
 			end))
 			local UNDO = FacialShadow()
 			CreateSound(765590102, Torso, 2, MRANDOM(8, 12) / 10, false)
-						throwKeyConn = Mouse.KeyDown:connect(function(NEWKEY)
+									throwKeyConn = Mouse.KeyDown:connect(function(NEWKEY)
 				if NEWKEY == "e" then
 					throwKeyConn:Disconnect()
 					throwKeyConn = nil
@@ -1519,7 +1520,7 @@ function Throw()
 				RightHip.C0 = Clerp(RightHip.C0, CF(1, -0.5, -0.5) * ANGLES(RAD(0), RAD(90), RAD(0)) * ANGLES(RAD(-8), RAD(0), RAD(0)), 1 / Animation_Speed)
 				LeftHip.C0 = Clerp(LeftHip.C0, CF(-1, -0.5, -0.5) * ANGLES(RAD(0), RAD(-90), RAD(0)) * ANGLES(RAD(-8), RAD(0), RAD(0)), 1 / Animation_Speed)
 			end
-						if throwKeyConn then
+									if throwKeyConn then
 				throwKeyConn:Disconnect()
 				throwKeyConn = nil
 			end
@@ -1813,7 +1814,7 @@ function Uppercut()
 			end
 		until PLAYING == false
 	end
-		if uppercutKeyConn then
+			if uppercutKeyConn then
 		uppercutKeyConn:Disconnect()
 		uppercutKeyConn = nil
 	end
@@ -2110,4 +2111,3 @@ end
 --//====================================================\\--
 --||			  		 END OF SCRIPT
 --\\====================================================//--
-2
