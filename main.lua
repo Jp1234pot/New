@@ -1467,8 +1467,11 @@ end
 					for E = 1, #DEBREE do
 						do
 							local ROCK = DEBREE[E][1]
-							ROCK.CFrame = CF(ROCK.Position, Mouse.Hit.p)
-							coroutine.resume(coroutine.create(function()
+									local ROCK_COLOR = DEBREE[E][4]
+
+									ROCK.CFrame = CF(ROCK.Position, Mouse.Hit.p)
+									coroutine.resume(coroutine.create(function()
+												
 								for i = 1, 150 do
 									Swait()
 									local HIT, POS, NORMAL = Raycast(ROCK.Position, ROCK.CFrame.lookVector, 3, Character)
@@ -1509,7 +1512,7 @@ end
 									RotationY = 0,
 									RotationZ = 0,
 									Material = "Neon",
-									Color = C3(1, 1, 1),
+									Color = ROCK_COLOR,
 									SoundID = 174580476,
 									SoundPitch = 1,
 									SoundVolume = 3
