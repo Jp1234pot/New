@@ -943,6 +943,17 @@ function ApplyAoE(POSITION, RANGE, MINDMG, MAXDMG, FLING, INSTAKILL)
 end
 local Disable_Jump = false
 
+-- Disable default character animations once.
+if ANIMATE and ANIMATE:IsA("LocalScript") then
+    ANIMATE.Parent = nil
+end
+-- Supposedly stop any tracks that is already playing.
+if Humanoid and Humanoid:IsA("Humanoid") then
+    for _, track in next, Humanoid:GetPlayingAnimationTracks() do
+        track:Stop()
+    end
+end
+
 function Intro()
 	
 	local IntroRightShoulderC0 = RightShoulder.C0
@@ -2017,18 +2028,6 @@ sick.Pitch = 1
 sick.Volume = 1.5
 sick.Parent = Character
 sick.Playing = PLAYSONG
-
--- Disable default character animations once.
-if ANIMATE and ANIMATE:IsA("LocalScript") then
-    ANIMATE.Parent = nil
-end
--- Supposedly stop any tracks that is already playing.
-if Humanoid and Humanoid:IsA("Humanoid") then
-    for _, track in next, Humanoid:GetPlayingAnimationTracks() do
-        track:Stop()
-    end
-end
-
 if EQUIPPED == false then
 	Intro()
 
