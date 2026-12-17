@@ -1,12 +1,8 @@
 --!strict
--- Stage 4 observational baseline for Jp1234pot/New.
--- Run this file separately through the executor. It does not edit main.lua.
--- Baseline mode performs source acquisition, compilation, and read-only inspection only.
 
 local CONVERSION_URL = "https://raw.githubusercontent.com/Jp1234pot/New/main/modules/FakeMouseMainConversion.lua"
 local ASSET_FALLBACK_ID = 2967724627
 
--- Independent safety gates. Leave both false for this diagnostic.
 local EXECUTE_CONVERSION_CHUNK = false
 local ALLOW_HIERARCHY_MUTATION = false
 
@@ -23,7 +19,7 @@ local function safeFullName(inst)
 	return ok and name or "<GetFullName error>"
 end
 
--- Search only within this player's PlayerGui. Recursive lookup supports
+-- Search only in player's PlayerGui.
 -- PlayerGui > Weapon GUI > FakeMouseMainConversion without changing ancestry.
 local function findConversionScript(playerObj)
 	if typeof(playerObj) ~= "Instance" or not playerObj:IsA("Player") then
@@ -87,7 +83,7 @@ local function computeTextFingerprint(sourceText)
 		return nil
 	end
 
-	-- DJB2-32 is for run-to-run comparison only, not cryptographic provenance.
+	-- DJB2-32 is for run-to-run comparison only, not a cryptographic provenance.
 	local hash = 5381
 	for i = 1, #sourceText do
 		hash = (hash * 33 + string.byte(sourceText, i)) % 4294967296
@@ -130,8 +126,8 @@ local function getFakeMouseEnabledState(fakeMouseChild)
 	return enabledValue and "ENABLED" or "DISABLED"
 end
 
--- Read-only inspection. This function does not parent, clone, destroy,
--- enable/disable instances, or initialize session globals.
+-- Read-only.
+
 local function inspectHierarchyAndSnapshot(targetScript, playerObj)
 	local validPlayer = isValidPlayer(playerObj)
 	local playerGui = validPlayer and playerObj:FindFirstChildOfClass("PlayerGui") or nil
@@ -158,7 +154,6 @@ local function inspectHierarchyAndSnapshot(targetScript, playerObj)
 		and hasFakeMouseLocalScript
 	)
 
-	-- This is carrier readiness, not proof that the FakeMouse bridge is active.
 	local executionReady = structureValid and disabledState == "DISABLED"
 
 	return {
@@ -181,8 +176,6 @@ local function inspectHierarchyAndSnapshot(targetScript, playerObj)
 	}
 end
 
--- Retained from the Stage 4 loader for a later, separately authorized
--- preparation pass. The independent mutation gate below remains false.
 local function prepareInitialConversionHierarchy(targetScript, playerObj, fakeMouseTemplate)
 	if not isValidPlayer(playerObj) then
 		return false, "FAILED", "playerObj must be a valid Player instance"
@@ -421,7 +414,6 @@ local function runConversionLoader(options)
 		return report
 	end
 
-	-- Session state is initialized only after preparation and readiness checks pass.
 	local session = getSessionState(options.session)
 	if session.executed then
 		report.execution.status = "REJECTED_DUPLICATE"
@@ -453,7 +445,6 @@ local function runConversionLoader(options)
 	return report
 end
 
--- First baseline invocation: both gates are false and neither operation is requested.
 local stage4Baseline = runConversionLoader({
 	targetScript = existingConversionScript,
 	player = LocalPlayer,
