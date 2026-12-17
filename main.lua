@@ -940,6 +940,7 @@ function ApplyAoE(POSITION, RANGE, MINDMG, MAXDMG, FLING, INSTAKILL)
 		end
 	end
 end
+local Disable_Jump = false
 function Intro()
 	EQUIPPED = true
 	ATTACK = true
@@ -1271,6 +1272,7 @@ function Punch()
 	Rooted = false
 end
 function Throw()
+	local throwKeyConn
 	ATTACK = true
 	Rooted = false
 	local DEBREE = {}
@@ -1491,12 +1493,13 @@ function Throw()
 			end))
 			local UNDO = FacialShadow()
 			CreateSound(765590102, Torso, 2, MRANDOM(8, 12) / 10, false)
-			KEY = Mouse.KeyDown:connect(function(NEWKEY)
-				if NEWKEY == "e" then
-					KEY:Disconnect()
-					PLAYING = true
-				end
-			end)
+			throwKeyConn = Mouse.KeyDown:connect(function(NEWKEY)
+    if NEWKEY == "e" then
+        throwKeyConn:Disconnect()
+        throwKeyConn = nil
+        PLAYING = true
+    end
+end)
 			for i = 0, 2, 0.1 / Animation_Speed do
 				Swait()
 				if PLAYING == true then
@@ -1516,9 +1519,10 @@ function Throw()
 				RightHip.C0 = Clerp(RightHip.C0, CF(1, -0.5, -0.5) * ANGLES(RAD(0), RAD(90), RAD(0)) * ANGLES(RAD(-8), RAD(0), RAD(0)), 1 / Animation_Speed)
 				LeftHip.C0 = Clerp(LeftHip.C0, CF(-1, -0.5, -0.5) * ANGLES(RAD(0), RAD(-90), RAD(0)) * ANGLES(RAD(-8), RAD(0), RAD(0)), 1 / Animation_Speed)
 			end
-			if KEY then
-				KEY:Disconnect()
-			end
+			if throwKeyConn then
+    throwKeyConn:Disconnect()
+    throwKeyConn = nil
+end
 			if PLAYING == true then
 				for i = 0, 0.3, 0.1 / Animation_Speed do
 					Swait()
@@ -1584,6 +1588,7 @@ ATTACK = false
 Rooted = false
 end
 function Uppercut()
+	local uppercutKeyConn
 	ATTACK = true
 	Rooted = false
 	local HITS = {}
@@ -1716,7 +1721,7 @@ function Uppercut()
 		LeftHip.C0 = Clerp(LeftHip.C0, CF(-1, -1, -0.01) * ANGLES(RAD(0), RAD(-60), RAD(0)) * ANGLES(RAD(-8), RAD(0), RAD(0)), 1 / Animation_Speed)
 	end
 	if #HITS > 0 then
-		KEY = Mouse.KeyDown:connect(function(NEWKEY)
+		uppercutKeyConn = Mouse.KeyDown:connect(function(NEWKEY)
 			if NEWKEY == "r" and WHACK == false then
 				if PLAYING == false then
 					PLAYING = true
@@ -1808,9 +1813,10 @@ function Uppercut()
 			end
 		until PLAYING == false
 	end
-	if KEY then
-		KEY:Disconnect()
-	end
+	if uppercutKeyConn then
+    uppercutKeyConn:Disconnect()
+    uppercutKeyConn = nil
+end
 	if HITTING > 4 then
 		CreateSound(1535994137, Head, 10, 1, false)
 		for i = 0, 2.4, 0.1 / Animation_Speed do
