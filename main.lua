@@ -1161,7 +1161,7 @@ end))
 			if not ActionSwait(actionGeneration) then return end
 			RootPart2.Anchored = true
 			for _, c in pairs(SHADOW:GetChildren()) do
-				if c:IsA("Part") then
+				if c:IsA("BasePart") then
 					c.Color = C3(1, 1, 1)
 					if c ~= RootPart2 then
 						c.Transparency = E + 0.15 * SIN(SINE / 12)
@@ -1688,10 +1688,20 @@ end
 	ROCK_COLOR
 })
 				end
+				local function DestroyThrowRocks()
+					for index = 1, #DEBREE do
+						local ROCK = DEBREE[index][1]
+
+						if ROCK and ROCK.Parent then
+							ROCK:Destroy()
+						end
+					end
+				end
 				repeat
 					Swait()
 
 					if not IsCharacterGenerationActive(actionGeneration) then
+						DestroyThrowRocks()
 						return
 					end
 
@@ -1710,6 +1720,7 @@ end
 				else
 					for E = 1, #DEBREE do
 						if not IsCharacterGenerationActive(actionGeneration) then
+							DestroyThrowRocks()
 							return
 						end
 						do
@@ -2595,7 +2606,7 @@ SHADOW_LIGHT.Brightness = SHADOW_LIGHT.Brightness +
 		Humanoid.WalkSpeed = 0
 	end
 	for _, c in pairs(SHADOW:GetChildren()) do
-		if c:IsA("Part") then
+		if c:IsA("BasePart") then
 			c.Color = C3(1, 1, 1)
 			if c ~= RootPart2 then
 				c.Transparency = E + 0.15 * SIN(SINE / 12)
