@@ -1477,7 +1477,7 @@ function Throw()
 		LeftShoulder.C0 = Clerp(LeftShoulder.C0, CF(-1.5, 0.5, 0) * ANGLES(RAD(0), RAD(0), RAD(-12)) * LEFTSHOULDERC0, 1 / Animation_Speed)
 		RightHip.C0 = Clerp(RightHip.C0, CF(1, -1, -0.01) * ANGLES(RAD(0), RAD(90), RAD(0)) * ANGLES(RAD(0), RAD(0), RAD(0)), 1 / Animation_Speed)
 		LeftHip.C0 = Clerp(LeftHip.C0, CF(-1, -1, -0.01) * ANGLES(RAD(0), RAD(-90), RAD(0)) * ANGLES(RAD(0), RAD(0), RAD(0)), 1 / Animation_Speed)
-		Humanoid.PlatformStand = false
+		actionHumanoid.PlatformStand = false
 		UNANCHOR = true
 	end
 	local CFRAME = RootPart2.CFrame * CF(0, 50, 0)
@@ -1803,8 +1803,8 @@ end
 			UNDO()
 		end
 	end
-	 -- Always restore humanoid movement after Throw.
-    Humanoid.PlatformStand = false
+	 -- Always restore humanoid movement after the Throw.
+    actionHumanoid.PlatformStand = false
 UNANCHOR = true
 
 task.wait(0.2)
