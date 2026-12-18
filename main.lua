@@ -1045,6 +1045,12 @@ end))
 		until ATTACK == false
 	end))
 	wait(1)
+
+	if not IsCharacterGenerationActive(actionGeneration) then
+		ShoulderLock = false
+		return
+	end
+
 	SHADOW.Parent = Character
 	SHADOW:SetPrimaryPartCFrame(RootPart.CFrame * CF(0, -20, 5))
 	local HIT, POS = Raycast(RootPart.CFrame * CF(0, 0, 5).p, CF(RootPart.Position, RootPart.Position + VT(0, -1, 0)).lookVector, 4, Character)
@@ -1604,6 +1610,14 @@ end
 			local UNDO = FacialShadow()
 			CreateSound(765590102, Torso, 2, MRANDOM(8, 12) / 10, false)
 									throwKeyConn = Mouse.KeyDown:connect(function(NEWKEY)
+				if not IsCharacterGenerationActive(actionGeneration) then
+					if throwKeyConn then
+						throwKeyConn:Disconnect()
+						throwKeyConn = nil
+					end
+					return
+				end
+
 				if NEWKEY == "e" then
 					throwKeyConn:Disconnect()
 					throwKeyConn = nil
@@ -1785,8 +1799,14 @@ function Uppercut()
 			repeat
 				Swait()
 			until ATTACK == false
+			or not IsCharacterGenerationActive(actionGeneration)
+
 			for E = 1, #HITS do
-				HITS[E][2]:remove()
+				local force = HITS[E][2]
+
+				if force and force.Parent then
+					force:Destroy()
+				end
 			end
 		end))
 	end
@@ -1834,6 +1854,14 @@ function Uppercut()
 	end
 	if #HITS > 0 then
 		uppercutKeyConn = Mouse.KeyDown:connect(function(NEWKEY)
+			if not IsCharacterGenerationActive(actionGeneration) then
+				if uppercutKeyConn then
+					uppercutKeyConn:Disconnect()
+					uppercutKeyConn = nil
+				end
+				return
+			end
+
 			if NEWKEY == "r" and WHACK == false then
 				if PLAYING == false then
 					PLAYING = true
