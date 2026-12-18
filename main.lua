@@ -185,6 +185,17 @@ function Swait(NUMBER)
 		end
 	end
 end
+local function IsCharacterGenerationActive(generation)
+	return CharacterActive
+		and generation == CharacterGeneration
+		and Character ~= nil
+		and Character.Parent ~= nil
+end
+
+local function ActionSwait(generation)
+	Swait()
+	return IsCharacterGenerationActive(generation)
+end
 function CreateMesh(MESH, PARENT, MESHTYPE, MESHID, TEXTUREID, SCALE, OFFSET)
 	local NEWMESH = IT(MESH)
 	if MESH == "SpecialMesh" then
@@ -962,6 +973,8 @@ if Humanoid and Humanoid:IsA("Humanoid") then
 end
 
 function Intro()
+	local actionGeneration = CharacterGeneration
+	if not IsCharacterGenerationActive(actionGeneration) then return end
 	
 	local IntroRightShoulderC0 = RightShoulder.C0
 	local IntroLeftShoulderC0 = LeftShoulder.C0
@@ -983,10 +996,8 @@ function Intro()
 local ShoulderLock = true
 
 coroutine.resume(coroutine.create(function()
-    while ShoulderLock and CharacterActive do
-        Swait()
-
-        if not CharacterActive then
+    while ShoulderLock and IsCharacterGenerationActive(actionGeneration) do
+        if not ActionSwait(actionGeneration) then
             break
         end
 
@@ -1010,7 +1021,7 @@ end))
 	end
 	coroutine.resume(coroutine.create(function()
 		repeat
-			Swait()
+			if not ActionSwait(actionGeneration) then return end
 			RootPart2.Anchored = true
 			for _, c in pairs(SHADOW:GetChildren()) do
 				if c:IsA("Part") then
@@ -1040,7 +1051,7 @@ end))
 local INTRO_EFFECT_COUNT = 250
 
 for i = 1, INTRO_EFFECT_COUNT do
-    Swait()
+    if not ActionSwait(actionGeneration) then return end
     E = E - 0.0032
 		local AREA = CF(POS) * ANGLES(RAD(0), RAD(MRANDOM(0, 360)), RAD(0)) * CF(0, 0, MRANDOM(2, 18))
 		local TIMER = MRANDOM(20, 80)
@@ -1071,7 +1082,7 @@ for i = 1, INTRO_EFFECT_COUNT do
 		LeftHip2.C0 = Clerp(LeftHip2.C0, CF(-1 * SIZE, -0.7 * SIZE, -0.5 * SIZE) * ANGLES(RAD(-25), RAD(-80), RAD(0)) * ANGLES(RAD(-1 * SIN(SINE / 6)), RAD(0), RAD(0)), 1 / Animation_Speed)
 	end
 	for i = 0, 0.6, 0.1 / Animation_Speed do
-		Swait()
+		if not ActionSwait(actionGeneration) then return end
 		RootPart2.CFrame = Clerp(RootPart2.CFrame, RootPart.CFrame * CF(0, 6, 5), 0.1)
 		RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(-25), RAD(0), RAD(0)), 1 / Animation_Speed)
 		Neck2.C0 = Clerp(Neck2.C0, NECKC0 * CF(0, 0, 0 + (1 * SIZE - 1)) * ANGLES(RAD(-25), RAD(0), RAD(0)), 1 / Animation_Speed)
@@ -1082,7 +1093,7 @@ for i = 1, INTRO_EFFECT_COUNT do
 	end
 	CreateSound(ROAR, Head2, 10, 1, false)
 	for i = 0, 4, 0.1 / Animation_Speed do
-		Swait()
+		if not ActionSwait(actionGeneration) then return end
 		RootPart2.CFrame = Clerp(RootPart2.CFrame, RootPart.CFrame * CF(0, 6, 5), 0.1)
 		RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(35), RAD(0), RAD(0)), 1 / Animation_Speed)
 		Neck2.C0 = Clerp(Neck2.C0, NECKC0 * CF(0, 0, 0 + (1 * SIZE - 1)) * ANGLES(RAD(-35), RAD(0), RAD(0)), 1 / Animation_Speed)
@@ -1102,12 +1113,14 @@ ATTACK = false
 Rooted = false
 end
 function Roar(TABLE)
+	local actionGeneration = CharacterGeneration
+	if not IsCharacterGenerationActive(actionGeneration) then return end
 	ATTACK = true
 	Rooted = true
 	local E = false
 	coroutine.resume(coroutine.create(function()
 		repeat
-			Swait()
+			if not ActionSwait(actionGeneration) then return end
 			RootPart2.CFrame = Clerp(RootPart2.CFrame, RootPart.CFrame * CF(0, 8, 0), 0.1)
 			RootJoint.C0 = Clerp(RootJoint.C0, ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(0), RAD(0), RAD(0)), 0.15 / Animation_Speed)
 			Neck.C0 = Clerp(Neck.C0, NECKC0 * CF(0, 0, 0) * ANGLES(RAD(35), RAD(0), RAD(0)), 0.15 / Animation_Speed)
@@ -1115,10 +1128,10 @@ function Roar(TABLE)
 			LeftShoulder.C0 = Clerp(LeftShoulder.C0, CF(-1.45, 0.65, 0) * ANGLES(RAD(170), RAD(0), RAD(22)) * LEFTSHOULDERC0, 1 / Animation_Speed)
 			RightHip.C0 = Clerp(RightHip.C0, CF(1, -1, -0.01) * ANGLES(RAD(0), RAD(90), RAD(0)) * ANGLES(RAD(-8), RAD(0), RAD(0)), 0.15 / Animation_Speed)
 			LeftHip.C0 = Clerp(LeftHip.C0, CF(-1, -1, -0.01) * ANGLES(RAD(0), RAD(-90), RAD(0)) * ANGLES(RAD(-8), RAD(0), RAD(0)), 0.15 / Animation_Speed)
-		until E == true
+		until E == true or not IsCharacterGenerationActive(actionGeneration)
 	end))
 	for i = 0, 1, 0.1 / Animation_Speed do
-		Swait()
+		if not ActionSwait(actionGeneration) then return end
 		RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(-25), RAD(0), RAD(0)), 1 / Animation_Speed)
 		Neck2.C0 = Clerp(Neck2.C0, NECKC0 * CF(0, 0, 0 + (1 * SIZE - 1)) * ANGLES(RAD(-25), RAD(0), RAD(0)), 1 / Animation_Speed)
 		RightShoulder2.C0 = Clerp(RightShoulder2.C0, CF(1.15 * SIZE, 0.5 * SIZE, -0.5 * SIZE) * ANGLES(RAD(140), RAD(0), RAD(-45)) * RIGHTSHOULDERC0, 0.5 / Animation_Speed)
@@ -1143,7 +1156,7 @@ function Roar(TABLE)
 		end
 	end
 	for i = 0, 6, 0.1 / Animation_Speed do
-		Swait()
+		if not ActionSwait(actionGeneration) then return end
 		local HITFLOOR, HITPOS = Raycast(RootPart2.Position, CF(RootPart.Position, RootPart.Position + VT(0, -1, 0)).lookVector, 25, Character)
 		if HITFLOOR then
 			CreateFlyingDebree(HITFLOOR, CF(HITPOS), 1, VT(1, 1, 1) * MRANDOM(7, 15) / 10, 5, 60)
@@ -1176,7 +1189,7 @@ function Roar(TABLE)
 	if TABLE then
 		CreateSound(1535995263, Head, 10, 1, false)
 		for i = 0, 2.2, 0.1 / Animation_Speed do
-			Swait()
+			if not ActionSwait(actionGeneration) then return end
 			RootPart2.CFrame = Clerp(RootPart2.CFrame, RootPart.CFrame * CF(0, 6, 5), 0.1)
 			RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0.25 * COS(SINE / 12)) * ANGLES(RAD(-5 + 2 * SIN(SINE / 12)), RAD(15), RAD(35)), 0.5 / Animation_Speed)
 			Neck2.C0 = Clerp(Neck2.C0, NECKC0 * CF(0, 0, 0 + (1 * SIZE - 1)) * ANGLES(RAD(25 - 2 * SIN(SINE / 12)), RAD(0), RAD(-35)), 0.5 / Animation_Speed)
@@ -1196,12 +1209,14 @@ function Roar(TABLE)
 	Rooted = false
 end
 function Punch()
+	local actionGeneration = CharacterGeneration
+	if not IsCharacterGenerationActive(actionGeneration) then return end
 	ATTACK = true
 	Rooted = false
 	local HITS = {}
 	Speed = 12
 	for i = 0, 1, 0.1 / Animation_Speed do
-		Swait()
+		if not ActionSwait(actionGeneration) then return end
 		RootPart2.CFrame = Clerp(RootPart2.CFrame, RootPart.CFrame * CF(0, 6, 5), 0.1)
 		RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(-5), RAD(0), RAD(-45)), 0.5 / Animation_Speed)
 		Neck2.C0 = Clerp(Neck2.C0, NECKC0 * CF(0, 0, 0 + (1 * SIZE - 1)) * ANGLES(RAD(5), RAD(0), RAD(45)), 0.5 / Animation_Speed)
@@ -1218,7 +1233,7 @@ function Punch()
 	end
 	CreateSound(588693579, RightArm2, 6, MRANDOM(8, 12) / 10, false)
 	for i = 0, 0.3, 0.1 / Animation_Speed do
-		Swait()
+		if not ActionSwait(actionGeneration) then return end
 		WACKYEFFECT({
 			EffectType = "Box",
 			Size = RightArm2.Size,
@@ -1277,7 +1292,7 @@ function Punch()
 		end
 	end
 	for i = 0, 0.2, 0.1 / Animation_Speed do
-		Swait()
+		if not ActionSwait(actionGeneration) then return end
 		WACKYEFFECT({
 			EffectType = "Box",
 			Size = RightArm2.Size,
@@ -1311,7 +1326,7 @@ function Punch()
 	end
 	if #HITS > 0 then
 		for i = 0, 0.5, 0.1 / Animation_Speed do
-			Swait()
+			if not ActionSwait(actionGeneration) then return end
 			RootPart2.CFrame = Clerp(RootPart2.CFrame, RootPart.CFrame * CF(0, 3, -5), 0.5)
 			RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(45), RAD(0), RAD(45)), 0.5 / Animation_Speed)
 			Neck2.C0 = Clerp(Neck2.C0, NECKC0 * CF(0, 0, 0 + (1 * SIZE - 1)) * ANGLES(RAD(5), RAD(0), RAD(-45)), 0.5 / Animation_Speed)
@@ -1333,12 +1348,14 @@ function Punch()
 	Rooted = false
 end
 function Throw()
+	local actionGeneration = CharacterGeneration
+	if not IsCharacterGenerationActive(actionGeneration) then return end
 	local throwKeyConn
 	ATTACK = true
 	Rooted = false
 	local DEBREE = {}
 	for i = 0, 1, 0.1 / Animation_Speed do
-		Swait()
+		if not ActionSwait(actionGeneration) then return end
 		RootPart2.CFrame = Clerp(RootPart2.CFrame, RootPart.CFrame * CF(0, 1, 2), 0.2)
 		RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(0), RAD(0), RAD(0)), 0.5 / Animation_Speed)
 		Neck2.C0 = Clerp(Neck2.C0, NECKC0 * CF(0, 0, 0 + (1 * SIZE - 1)) * ANGLES(RAD(25), RAD(0), RAD(0)), 0.5 / Animation_Speed)
@@ -1359,7 +1376,7 @@ function Throw()
 	Humanoid.PlatformStand = true
 	UNANCHOR = false
 	for i = 0, 1, 0.1 / Animation_Speed do
-		Swait()
+		if not ActionSwait(actionGeneration) then return end
 		RootPart2.CFrame = Clerp(RootPart2.CFrame, CF(CFRAME.p, VT(Mouse.Hit.p.X, RootPart2.Position.Y, Mouse.Hit.p.Z)), 0.2)
 		RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(0), RAD(0), RAD(0)), 0.5 / Animation_Speed)
 		Neck2.C0 = Clerp(Neck2.C0, NECKC0 * CF(0, 0, 0 + (1 * SIZE - 1)) * ANGLES(RAD(25), RAD(0), RAD(0)), 0.5 / Animation_Speed)
@@ -1377,7 +1394,7 @@ function Throw()
 	end
 	local WELD = CreateWeldOrSnapOrMotor("Weld", RightArm2, RightArm2, Torso, CF(0, -2, 0) * ANGLES(RAD(-90), RAD(0), RAD(0)), CF(0, 0, 0))
 	for i = 0, 0.4, 0.1 / Animation_Speed do
-		Swait()
+		if not ActionSwait(actionGeneration) then return end
 		RootPart2.CFrame = Clerp(RootPart2.CFrame, CF(CFRAME.p, VT(Mouse.Hit.p.X, RootPart2.Position.Y, Mouse.Hit.p.Z)), 0.2)
 		RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(-25), RAD(0), RAD(0)), 0.5 / Animation_Speed)
 		Neck2.C0 = Clerp(Neck2.C0, NECKC0 * CF(0, 0, 0 + (1 * SIZE - 1)) * ANGLES(RAD(25), RAD(0), RAD(0)), 0.5 / Animation_Speed)
@@ -1397,7 +1414,7 @@ function Throw()
 	RootPart.CFrame = CF(RightArm2.CFrame * CF(0, -3, 0).p, Mouse.Hit.p)
 	CreateSound(588693579, RightArm2, 6, MRANDOM(8, 12) / 10, false)
 	for i = 0, 0.4, 0.1 / Animation_Speed do
-		Swait()
+		if not ActionSwait(actionGeneration) then return end
 		WACKYEFFECT({
 			EffectType = "Box",
 			Size = RightArm2.Size,
@@ -1431,7 +1448,7 @@ function Throw()
 	end
 	coroutine.resume(coroutine.create(function()
 		repeat
-			Swait()
+			if not ActionSwait(actionGeneration) then return end
 			RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(-25), RAD(0), RAD(0)), 0.5 / Animation_Speed)
 			Neck2.C0 = Clerp(Neck2.C0, NECKC0 * CF(0, 0, 0 + (1 * SIZE - 1)) * ANGLES(RAD(25), RAD(0), RAD(0)), 0.5 / Animation_Speed)
 			RightShoulder2.C0 = Clerp(RightShoulder2.C0, CF(1.5 * SIZE, 0.5 * SIZE, 0) * ANGLES(RAD(140), RAD(0), RAD(0)) * RIGHTSHOULDERC0, 0.5 / Animation_Speed)
@@ -1448,7 +1465,7 @@ function Throw()
 	end))
 	local FLOOR
 	for i = 1, 80 do
-		Swait()
+		if not ActionSwait(actionGeneration) then return end
 		local HIT, POS = Raycast(RootPart.Position, RootPart.CFrame.lookVector, 6, Character)
 		if HIT then
 			FLOOR = HIT
@@ -1594,7 +1611,7 @@ end
 				end
 			end)
 			for i = 0, 2, 0.1 / Animation_Speed do
-				Swait()
+				if not ActionSwait(actionGeneration) then return end
 				if PLAYING == true then
 					break
 				end
@@ -1618,7 +1635,7 @@ end
 			end
 			if PLAYING == true then
 				for i = 0, 0.3, 0.1 / Animation_Speed do
-					Swait()
+					if not ActionSwait(actionGeneration) then return end
 					RootPart2.CFrame = Clerp(RootPart2.CFrame, RootPart.CFrame * CF(0, 6, 5), 0.1)
 					RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(0), RAD(0), RAD(-25)), 0.5 / Animation_Speed)
 					Neck2.C0 = Clerp(Neck2.C0, NECKC0 * CF(0, 0, 0 + (1 * SIZE - 1)) * ANGLES(RAD(0), RAD(0), RAD(25)), 0.5 / Animation_Speed)
@@ -1635,7 +1652,7 @@ end
 				end
 				FLING = true
 				for i = 0, 1, 0.1 / Animation_Speed do
-					Swait()
+					if not ActionSwait(actionGeneration) then return end
 					RootPart2.CFrame = Clerp(RootPart2.CFrame, RootPart.CFrame * CF(0, 6, 5), 0.1)
 					RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(0), RAD(0), RAD(45)), 2 / Animation_Speed)
 					Neck2.C0 = Clerp(Neck2.C0, NECKC0 * CF(0, 0, 0 + (1 * SIZE - 1)) * ANGLES(RAD(0), RAD(0), RAD(-35)), 2 / Animation_Speed)
@@ -1681,13 +1698,15 @@ ATTACK = false
 Rooted = false
 end
 function Uppercut()
+	local actionGeneration = CharacterGeneration
+	if not IsCharacterGenerationActive(actionGeneration) then return end
 	local uppercutKeyConn
 	ATTACK = true
 	Rooted = false
 	local HITS = {}
 	Speed = 12
 	for i = 0, 1, 0.1 / Animation_Speed do
-		Swait()
+		if not ActionSwait(actionGeneration) then return end
 		RootPart2.CFrame = Clerp(RootPart2.CFrame, RootPart.CFrame * CF(0, 6, 5), 0.1)
 		RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(-5), RAD(0), RAD(-45)), 0.5 / Animation_Speed)
 		Neck2.C0 = Clerp(Neck2.C0, NECKC0 * CF(0, 0, 0 + (1 * SIZE - 1)) * ANGLES(RAD(5), RAD(0), RAD(45)), 0.5 / Animation_Speed)
@@ -1704,7 +1723,7 @@ function Uppercut()
 	end
 	CreateSound(588693579, RightArm2, 6, MRANDOM(8, 12) / 10, false)
 	for i = 0, 0.3, 0.1 / Animation_Speed do
-		Swait()
+		if not ActionSwait(actionGeneration) then return end
 		WACKYEFFECT({
 			EffectType = "Box",
 			Size = RightArm2.Size,
@@ -1778,7 +1797,7 @@ function Uppercut()
 	local PAYDOWN = 200
 	local UNDO = FacialShadow()
 	for i = 0, 0.5, 0.1 / Animation_Speed do
-		Swait()
+		if not ActionSwait(actionGeneration) then return end
 		if PLAYING == true then
 			break
 		end
@@ -1843,7 +1862,7 @@ function Uppercut()
 				end
 				CreateSound(217767125, RightArm, 10, 1, false)
 				for i = 0, 0.25, 0.1 / Animation_Speed do
-					Swait()
+					if not ActionSwait(actionGeneration) then return end
 					RootPart2.CFrame = Clerp(RootPart2.CFrame, RootPart.CFrame * CF(0, 6, 5), 0.1)
 					RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0.2) * ANGLES(RAD(0), RAD(0), RAD(0)), 0.5 / Animation_Speed)
 					Neck2.C0 = Clerp(Neck2.C0, NECKC0 * CF(0, 0, 0 + (1 * SIZE - 1)) * ANGLES(RAD(25), RAD(0), RAD(0)), 0.5 / Animation_Speed)
@@ -1863,7 +1882,7 @@ function Uppercut()
 		end)
 	end
 	for i = 0, 1, 0.1 / Animation_Speed do
-		Swait()
+		if not ActionSwait(actionGeneration) then return end
 		if PLAYING == true then
 			break
 		end
@@ -1884,7 +1903,7 @@ function Uppercut()
 	if PLAYING == true then
 		Rooted = true
 		repeat
-			Swait()
+			if not ActionSwait(actionGeneration) then return end
 			if WHACK == false then
 				PAYDOWN = PAYDOWN - 1
 				if PAYDOWN <= 0 then
@@ -1913,7 +1932,7 @@ function Uppercut()
 	if HITTING > 4 then
 		CreateSound(1535994137, Head, 10, 1, false)
 		for i = 0, 2.4, 0.1 / Animation_Speed do
-			Swait()
+			if not ActionSwait(actionGeneration) then return end
 			RootPart2.CFrame = Clerp(RootPart2.CFrame, RootPart.CFrame * CF(0, 6, 5), 0.1)
 			RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0.25 * COS(SINE / 12)) * ANGLES(RAD(-5 + 2 * SIN(SINE / 12)), RAD(15), RAD(35)), 0.5 / Animation_Speed)
 			Neck2.C0 = Clerp(Neck2.C0, NECKC0 * CF(0, 0, 0 + (1 * SIZE - 1)) * ANGLES(RAD(25 - 2 * SIN(SINE / 12)), RAD(0), RAD(-35)), 0.5 / Animation_Speed)
@@ -1936,22 +1955,24 @@ function Uppercut()
 	Rooted = false
 end
 function TakeOn()
+	local actionGeneration = CharacterGeneration
+	if not IsCharacterGenerationActive(actionGeneration) then return end
 	ATTACK = true
 	Rooted = true
 	coroutine.resume(coroutine.create(function()
 		repeat
-			Swait()
+			if not ActionSwait(actionGeneration) then return end
 			RootJoint2.C0 = Clerp(RootJoint2.C0, ROOTC0 * CF(0, 0, 0.25 * COS(SINE / 12)) * ANGLES(RAD(-5 + 2 * SIN(SINE / 12)), RAD(15), RAD(35)), 0.5 / Animation_Speed)
 			Neck2.C0 = Clerp(Neck2.C0, NECKC0 * CF(0, 0, 0 + (1 * SIZE - 1)) * ANGLES(RAD(25 - 2 * SIN(SINE / 12)), RAD(0), RAD(-35)), 0.5 / Animation_Speed)
 			RightShoulder2.C0 = Clerp(RightShoulder2.C0, CF(1.5 * SIZE, 0.5 * SIZE, 0) * ANGLES(RAD(-35 + 15 * SIN(SINE / 12)), RAD(0), RAD(60)) * RIGHTSHOULDERC0, 0.5 / Animation_Speed)
 			LeftShoulder2.C0 = Clerp(LeftShoulder2.C0, CF(-1.5 * SIZE, 0.5 * SIZE, 0) * ANGLES(RAD(-35 + 15 * SIN(SINE / 12)), RAD(0), RAD(-60)) * LEFTSHOULDERC0, 0.5 / Animation_Speed)
 			RightHip2.C0 = Clerp(RightHip2.C0, CF(1 * SIZE, -1 * SIZE, 0) * ANGLES(RAD(0), RAD(80 - 1 * SIN(SINE / 6)), RAD(0)) * ANGLES(RAD(-3 * SIN(SINE / 12)), RAD(0), RAD(0)), 0.5 / Animation_Speed)
 			LeftHip2.C0 = Clerp(LeftHip2.C0, CF(-1 * SIZE, -0.3 * SIZE, -0.6 * SIZE) * ANGLES(RAD(-25), RAD(-80 + 1 * SIN(SINE / 6)), RAD(0)) * ANGLES(RAD(-3 * SIN(SINE / 12)), RAD(0), RAD(0)), 0.5 / Animation_Speed)
-		until ATTACK == false
+		until ATTACK == false or not IsCharacterGenerationActive(actionGeneration)
 	end))
 	CreateSound(1535994669, Head, 10, 1, false)
 	for i = 0, 1, 0.1 / Animation_Speed do
-		Swait()
+		if not ActionSwait(actionGeneration) then return end
 		RootJoint.C0 = Clerp(RootJoint.C0, ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(0), RAD(0), RAD(0)), 1 / Animation_Speed)
 		Neck.C0 = Clerp(Neck.C0, NECKC0 * CF(0, 0, 0) * ANGLES(RAD(35), RAD(0), RAD(0)), 1 / Animation_Speed)
 		RightShoulder.C0 = Clerp(RightShoulder.C0, CF(1.5, 0.5, 0) * ANGLES(RAD(170), RAD(0), RAD(-25)) * RIGHTSHOULDERC0, 1 / Animation_Speed)
@@ -1960,7 +1981,7 @@ function TakeOn()
 		LeftHip.C0 = Clerp(LeftHip.C0, CF(-1, -1, -0.01) * ANGLES(RAD(0), RAD(-80), RAD(0)) * ANGLES(RAD(0), RAD(0), RAD(0)), 1 / Animation_Speed)
 	end
 	for i = 0, 1, 0.1 / Animation_Speed do
-		Swait()
+		if not ActionSwait(actionGeneration) then return end
 		RootJoint.C0 = Clerp(RootJoint.C0, ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(0), RAD(0), RAD(0)), 1 / Animation_Speed)
 		Neck.C0 = Clerp(Neck.C0, NECKC0 * CF(0, 0, 0) * ANGLES(RAD(-10), RAD(0), RAD(35)), 1 / Animation_Speed)
 		RightShoulder.C0 = Clerp(RightShoulder.C0, CF(1.5, 0.5, 0) * ANGLES(RAD(130), RAD(0), RAD(0)) * RIGHTSHOULDERC0, 1 / Animation_Speed)
