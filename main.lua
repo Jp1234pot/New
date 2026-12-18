@@ -1810,6 +1810,24 @@ UNANCHOR = true
 task.wait(0.2)
 
 local touchGui = PlayerGui:FindFirstChild("TouchGui")
+	local StarterGui = game:GetService("StarterGui")
+
+local coreTouchEnabled = "unknown"
+local coreTouchOk, coreTouchResult = pcall(function()
+    return StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.TouchControls)
+end)
+
+if coreTouchOk then
+    coreTouchEnabled = tostring(coreTouchResult)
+end
+
+print("[TOUCH AUDIT] TouchGui:", touchGui)
+print("[TOUCH AUDIT] Core touch enabled:", coreTouchEnabled)
+print("[TOUCH AUDIT] PlayerGui children:")
+
+for _, child in ipairs(PlayerGui:GetChildren()) do
+    print("[TOUCH AUDIT]", child.Name, child.ClassName)
+end
 
 print("[THROW CHECK] PlatformStand:", Humanoid.PlatformStand)
 print("[THROW CHECK] State:", Humanoid:GetState().Name)
