@@ -196,6 +196,104 @@ local function ActionSwait(generation)
 	Swait()
 	return IsCharacterGenerationActive(generation)
 end
+
+local CharacterActionResources = {}
+
+local function GetCharacterActionResources(generation)
+	local resources = CharacterActionResources[generation]
+
+	if not resources then
+		resources = {}
+		CharacterActionResources[generation] = resources
+	end
+
+	return resources
+end
+
+local function TrackCharacterActionResource(generation, resource, resourceType)
+	if not resource then
+		return nil
+	end
+
+	local resources = GetCharacterActionResources(generation)
+
+	table.insert(resources, {
+		Resource = resource,
+		Type = resourceType,
+	})
+
+	return resource
+end
+
+local function TrackCharacterActionHumanoid(generation, humanoid)
+	if not humanoid or not humanoid:IsA("Humanoid") then
+		return
+	end
+
+	local resources = GetCharacterActionResources(generation)
+
+	table.insert(resources, {
+		Resource = humanoid,
+		Type = "PlatformStand",
+		OriginalValue = humanoid.PlatformStand,
+	})
+end
+
+local function CleanupCharacterActions(generation)
+	local resources = CharacterActionResources[generation]
+
+	if resources then
+		CharacterActionResources[generation] = nil
+
+		for index = #resources, 1, -1 do
+			local entry = resources[index]
+			local resource = entry.Resource
+
+			if entry.Type == "Connection" then
+				pcall(function()
+					resource:Disconnect()
+				end)
+
+			elseif entry.Type == "Instance" then
+				pcall(function()
+					if resource.Parent then
+						resource:Destroy()
+					end
+				end)
+
+			elseif entry.Type == "PlatformStand" then
+				pcall(function()
+					if resource.Parent then
+						resource.PlatformStand = entry.OriginalValue
+					end
+				end)
+			end
+		end
+	end
+
+	-- Only reset shared action state while this is still
+	-- the current generation.
+	if generation == CharacterGeneration then
+		ATTACK = false
+		Rooted = false
+		REPLAY = false
+		UNANCHOR = true
+		Speed = 16
+	end
+end
+
+local function InvalidateCharacterGeneration(generation)
+	if generation ~= CharacterGeneration then
+		return false
+	end
+
+	CharacterActive = false
+	CleanupCharacterActions(generation)
+
+	CharacterGeneration = CharacterGeneration + 1
+
+	return true
+end
 function CreateMesh(MESH, PARENT, MESHTYPE, MESHID, TEXTUREID, SCALE, OFFSET)
 	local NEWMESH = IT(MESH)
 	if MESH == "SpecialMesh" then
@@ -1356,7 +1454,11 @@ end
 function Throw()
 	local actionGeneration = CharacterGeneration
 	if not IsCharacterGenerationActive(actionGeneration) then return end
+
 	local throwKeyConn
+	local actionHumanoid = Humanoid
+
+	TrackCharacterActionHumanoid(actionGeneration, actionHumanoid)
 	ATTACK = true
 	Rooted = false
 	local DEBREE = {}
@@ -1379,7 +1481,7 @@ function Throw()
 		UNANCHOR = true
 	end
 	local CFRAME = RootPart2.CFrame * CF(0, 50, 0)
-	Humanoid.PlatformStand = true
+	actionHumanoid.PlatformStand = true
 	UNANCHOR = false
 	for i = 0, 1, 0.1 / Animation_Speed do
 		if not ActionSwait(actionGeneration) then return end
@@ -1398,7 +1500,16 @@ function Throw()
 		RightHip.C0 = Clerp(RightHip.C0, CF(1, -1, -0.01) * ANGLES(RAD(0), RAD(90), RAD(0)) * ANGLES(RAD(0), RAD(0), RAD(0)), 1 / Animation_Speed)
 		LeftHip.C0 = Clerp(LeftHip.C0, CF(-1, -1, -0.01) * ANGLES(RAD(0), RAD(-90), RAD(0)) * ANGLES(RAD(0), RAD(0), RAD(0)), 1 / Animation_Speed)
 	end
-	local WELD = CreateWeldOrSnapOrMotor("Weld", RightArm2, RightArm2, Torso, CF(0, -2, 0) * ANGLES(RAD(-90), RAD(0), RAD(0)), CF(0, 0, 0))
+	local WELD = CreateWeldOrSnapOrMotor(
+		"Weld",
+		RightArm2,
+		RightArm2,
+		Torso,
+		CF(0, -2, 0) * ANGLES(RAD(-90), RAD(0), RAD(0)),
+		CF(0, 0, 0)
+	)
+
+	TrackCharacterActionResource(actionGeneration, WELD, "Instance")
 	for i = 0, 0.4, 0.1 / Animation_Speed do
 		if not ActionSwait(actionGeneration) then return end
 		RootPart2.CFrame = Clerp(RootPart2.CFrame, CF(CFRAME.p, VT(Mouse.Hit.p.X, RootPart2.Position.Y, Mouse.Hit.p.Z)), 0.2)
@@ -1489,7 +1600,7 @@ function Throw()
 	if FLOOR then
 		do
 			local PLAYING = false
-			Humanoid.PlatformStand = false
+			actionHumanoid.PlatformStand = false
 			local REPLAY = true
 			local FLING = false
 			coroutine.resume(coroutine.create(function()
@@ -1624,6 +1735,13 @@ end
 					PLAYING = true
 				end
 			end)
+
+			TrackCharacterActionResource(
+				actionGeneration,
+				throwKeyConn,
+				"Connection"
+			)
+
 			for i = 0, 2, 0.1 / Animation_Speed do
 				if not ActionSwait(actionGeneration) then return end
 				if PLAYING == true then
@@ -1908,7 +2026,14 @@ function Uppercut()
 				WHACK = false
 			end
 		end)
+
+		TrackCharacterActionResource(
+			actionGeneration,
+			uppercutKeyConn,
+			"Connection"
+		)
 	end
+
 	for i = 0, 1, 0.1 / Animation_Speed do
 		if not ActionSwait(actionGeneration) then return end
 		if PLAYING == true then
