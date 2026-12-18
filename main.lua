@@ -67,6 +67,11 @@ FLOOR = math.floor
 Animation_Speed = 3
 Frame_Speed = 0.016666666666666666
 local Speed = 16
+
+-- HYPOTHESIS: cloned Motor6D endpoints are retained as expected.
+-- Runtime Part0/Part1 behavior has not been verified.
+local USE_ORIGINAL_JOINT_PARENTS = false
+
 local ROOTC0 = CF(0, 0, 0) * ANGLES(RAD(-90), RAD(0), RAD(180))
 local NECKC0 = CF(0, 1, 0) * ANGLES(RAD(-90), RAD(0), RAD(180))
 local RIGHTSHOULDERC0 = CF(-0.5, 0, 0) * ANGLES(RAD(0), RAD(90), RAD(0))
@@ -115,7 +120,6 @@ Effects.Name = "Effects"
 local CharacterGeneration = 1
 local CharacterActive = true
 local CharacterConnections = {}
-local ActiveShadow = SHADOW
 local ANIMATOR = Humanoid.Animator
 local ANIMATE = Character.Animate
 local UNANCHOR = true
@@ -282,6 +286,18 @@ local function CleanupCharacterActions(generation)
 	end
 end
 
+local function DisconnectCharacterConnections()
+	for index = #CharacterConnections, 1, -1 do
+		local connection = CharacterConnections[index]
+		if connection then
+			pcall(function()
+				connection:Disconnect()
+			end)
+		end
+		CharacterConnections[index] = nil
+	end
+end
+
 local function InvalidateCharacterGeneration(generation)
 	if generation ~= CharacterGeneration then
 		return false
@@ -289,11 +305,25 @@ local function InvalidateCharacterGeneration(generation)
 
 	CharacterActive = false
 	CleanupCharacterActions(generation)
+	DisconnectCharacterConnections()
 
 	CharacterGeneration = CharacterGeneration + 1
 
 	return true
 end
+
+CharacterConnections[#CharacterConnections + 1] =
+	Player.CharacterRemoving:Connect(function(removingCharacter)
+		if removingCharacter == Character then
+			InvalidateCharacterGeneration(CharacterGeneration)
+		end
+	end)
+
+CharacterConnections[#CharacterConnections + 1] =
+	Humanoid.Died:Connect(function()
+		InvalidateCharacterGeneration(CharacterGeneration)
+	end)
+
 function CreateMesh(MESH, PARENT, MESHTYPE, MESHID, TEXTUREID, SCALE, OFFSET)
 	local NEWMESH = IT(MESH)
 	if MESH == "SpecialMesh" then
@@ -995,12 +1025,21 @@ RightHip2.C1 = CF(0.5 * SIZE, 1 * SIZE, 0 * SIZE) * ANGLES(RAD(0), RAD(90), RAD(
 LeftHip2.C1 = CF(-0.5 * SIZE, 1 * SIZE, 0 * SIZE) * ANGLES(RAD(0), RAD(-90), RAD(0)) * ANGLES(RAD(0), RAD(0), RAD(0))
 Head2.Size = VT(1, 1, 1) * SIZE
 
-RootJoint2.Parent = RootPart2
-Neck2.Parent = Torso2
-RightShoulder2.Parent = Torso2
-LeftShoulder2.Parent = Torso2
-RightHip2.Parent = Torso2
-LeftHip2.Parent = Torso2
+if USE_ORIGINAL_JOINT_PARENTS then
+	RootJoint2.Parent = RootPart
+	Neck2.Parent = Torso
+	RightShoulder2.Parent = Torso
+	LeftShoulder2.Parent = Torso
+	RightHip2.Parent = Torso
+	LeftHip2.Parent = Torso
+else
+	RootJoint2.Parent = RootPart2
+	Neck2.Parent = Torso2
+	RightShoulder2.Parent = Torso2
+	LeftShoulder2.Parent = Torso2
+	RightHip2.Parent = Torso2
+	LeftHip2.Parent = Torso2
+end
 local SKILLTEXTCOLOR = C3(1, 1, 1)
 local SKILLFONT = "Fantasy"
 local SKILLTEXTSIZE = 6
@@ -1127,13 +1166,15 @@ end))
 					if c ~= RootPart2 then
 						c.Transparency = E + 0.15 * SIN(SINE / 12)
 					end
-					if c:FindFirstChildOfClass("Decal") then
-						c:ClearAllChildren()
+					for _, child in ipairs(c:GetChildren()) do
+						if child:IsA("Decal") then
+							child:Destroy()
+						end
 					end
 					c.CanCollide = false
 					c.Material = "Neon"
-				else
-					c:remove()
+				elseif not c:IsA("Motor6D") then
+					c:Destroy()
 				end
 			end
 			RootJoint.C0 = Clerp(RootJoint.C0, ROOTC0 * CF(0, 0, 0) * ANGLES(RAD(-5), RAD(0), RAD(-35)), 1 / Animation_Speed)
@@ -1457,7 +1498,10 @@ function Throw()
 
 	local throwKeyConn
 	local actionHumanoid = Humanoid
+	local WELD
+	local UNDO
 
+	local function RunThrow()
 	TrackCharacterActionHumanoid(actionGeneration, actionHumanoid)
 	ATTACK = true
 	Rooted = false
@@ -1500,7 +1544,7 @@ function Throw()
 		RightHip.C0 = Clerp(RightHip.C0, CF(1, -1, -0.01) * ANGLES(RAD(0), RAD(90), RAD(0)) * ANGLES(RAD(0), RAD(0), RAD(0)), 1 / Animation_Speed)
 		LeftHip.C0 = Clerp(LeftHip.C0, CF(-1, -1, -0.01) * ANGLES(RAD(0), RAD(-90), RAD(0)) * ANGLES(RAD(0), RAD(0), RAD(0)), 1 / Animation_Speed)
 	end
-	local WELD = CreateWeldOrSnapOrMotor(
+	WELD = CreateWeldOrSnapOrMotor(
 		"Weld",
 		RightArm2,
 		RightArm2,
@@ -1527,7 +1571,8 @@ function Throw()
 		LeftHip.C0 = Clerp(LeftHip.C0, CF(-1, -0.4, -0.5) * ANGLES(RAD(0), RAD(-90), RAD(0)) * ANGLES(RAD(-1), RAD(0), RAD(0)), 1 / Animation_Speed)
 	end
 	local IMPACT = false
-	WELD:remove()
+	WELD:Destroy()
+	WELD = nil
 	RootPart.CFrame = CF(RightArm2.CFrame * CF(0, -3, 0).p, Mouse.Hit.p)
 	CreateSound(588693579, RightArm2, 6, MRANDOM(8, 12) / 10, false)
 	for i = 0, 0.4, 0.1 / Animation_Speed do
@@ -1645,6 +1690,11 @@ end
 				end
 				repeat
 					Swait()
+
+					if not IsCharacterGenerationActive(actionGeneration) then
+						return
+					end
+
 					for E = 1, #DEBREE do
 						local ROCK = DEBREE[E][1]
 						ROCK.CFrame = Clerp(ROCK.CFrame, DEBREE[E][3], 0.3)
@@ -1659,6 +1709,9 @@ end
 					end
 				else
 					for E = 1, #DEBREE do
+						if not IsCharacterGenerationActive(actionGeneration) then
+							return
+						end
 						do
 							local ROCK = DEBREE[E][1]
 									local ROCK_COLOR = DEBREE[E][4]
@@ -1668,13 +1721,31 @@ end
 												
 								for i = 1, 150 do
 									Swait()
-									local HIT, POS, NORMAL = Raycast(ROCK.Position, ROCK.CFrame.lookVector, 3, Character)
+
+									if not IsCharacterGenerationActive(actionGeneration) then
+										if ROCK and ROCK.Parent then
+											ROCK:Destroy()
+										end
+										return
+									end
+
+									local HIT, POS, NORMAL =
+										Raycast(ROCK.Position, ROCK.CFrame.lookVector, 3, Character)
+
 									if HIT then
 										break
 									else
 										ROCK.CFrame = ROCK.CFrame * CF(0, 0, -3)
 									end
 								end
+
+								if not IsCharacterGenerationActive(actionGeneration) then
+									if ROCK and ROCK.Parent then
+										ROCK:Destroy()
+									end
+									return
+								end
+
 								ApplyAoE(ROCK.Position, 22, 10, 15, 70, false)
 								WACKYEFFECT({
 									EffectType = "Box",
@@ -1718,7 +1789,7 @@ end
 					end
 				end
 			end))
-			local UNDO = FacialShadow()
+			UNDO = FacialShadow()
 			CreateSound(765590102, Torso, 2, MRANDOM(8, 12) / 10, false)
 									throwKeyConn = Mouse.KeyDown:connect(function(NEWKEY)
 				if not IsCharacterGenerationActive(actionGeneration) then
@@ -1801,6 +1872,7 @@ end
 				end
 			end
 			UNDO()
+			UNDO = nil
 		end
 	end
 	 -- Always restore humanoid movement after the Throw.
@@ -1846,6 +1918,44 @@ print("[THROW CHECK] TouchGui after restore:", touchGui and touchGui.Enabled)
 REPLAY = false
 ATTACK = false
 Rooted = false
+	end
+
+	local ok, err = pcall(RunThrow)
+
+	if throwKeyConn then
+		pcall(function()
+			throwKeyConn:Disconnect()
+		end)
+		throwKeyConn = nil
+	end
+
+	if WELD then
+		pcall(function()
+			WELD:Destroy()
+		end)
+		WELD = nil
+	end
+
+	if UNDO then
+		pcall(UNDO)
+		UNDO = nil
+	end
+
+	pcall(function()
+		if actionHumanoid and actionHumanoid.Parent then
+			actionHumanoid.PlatformStand = false
+		end
+	end)
+
+	if IsCharacterGenerationActive(actionGeneration) then
+		UNANCHOR = true
+		ATTACK = false
+		Rooted = false
+	end
+
+	if not ok then
+		warn("[Throw] Action terminated with an error:", err)
+	end
 end
 function Uppercut()
 	local actionGeneration = CharacterGeneration
@@ -2490,13 +2600,15 @@ SHADOW_LIGHT.Brightness = SHADOW_LIGHT.Brightness +
 			if c ~= RootPart2 then
 				c.Transparency = E + 0.15 * SIN(SINE / 12)
 			end
-			if c:FindFirstChildOfClass("Decal") then
-				c:ClearAllChildren()
+			for _, child in ipairs(c:GetChildren()) do
+				if child:IsA("Decal") then
+					child:Destroy()
+				end
 			end
 			c.CanCollide = false
 			c.Material = "Neon"
-		else
-			c:remove()
+		elseif not c:IsA("Motor6D") then
+			c:Destroy()
 		end
 	end
 end
