@@ -980,11 +980,15 @@ function Intro()
 	ATTACK = true
 	Rooted = true
 
-	local ShoulderLock = true
+local ShoulderLock = true
 
 coroutine.resume(coroutine.create(function()
-    while ShoulderLock do
+    while ShoulderLock and CharacterActive do
         Swait()
+
+        if not CharacterActive then
+            break
+        end
 
         RightShoulder.C0 = IntroRightShoulderC0
         LeftShoulder.C0 = IntroLeftShoulderC0
@@ -1087,13 +1091,15 @@ for i = 1, INTRO_EFFECT_COUNT do
 		RightHip2.C0 = Clerp(RightHip2.C0, CF(1 * SIZE, -0.7 * SIZE, -0.5 * SIZE) * ANGLES(RAD(-25), RAD(80), RAD(0)) * ANGLES(RAD(-1 * SIN(SINE / 6)), RAD(0), RAD(0)), 1 / Animation_Speed)
 		LeftHip2.C0 = Clerp(LeftHip2.C0, CF(-1 * SIZE, -0.7 * SIZE, -0.5 * SIZE) * ANGLES(RAD(-25), RAD(-80), RAD(0)) * ANGLES(RAD(-1 * SIN(SINE / 6)), RAD(0), RAD(0)), 1 / Animation_Speed)
 	end
-		RightShoulder.C0 = IntroRightShoulderC0
-	LeftShoulder.C0 = IntroLeftShoulderC0
-	RightShoulder.C1 = IntroRightShoulderC1
-	LeftShoulder.C1 = IntroLeftShoulderC1
-	
-	ATTACK = false
-	Rooted = false
+		ShoulderLock = false
+
+RightShoulder.C0 = IntroRightShoulderC0
+LeftShoulder.C0 = IntroLeftShoulderC0
+RightShoulder.C1 = IntroRightShoulderC1
+LeftShoulder.C1 = IntroLeftShoulderC1
+
+ATTACK = false
+Rooted = false
 end
 function Roar(TABLE)
 	ATTACK = true
