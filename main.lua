@@ -2059,7 +2059,6 @@ sick.Pitch = 1
 sick.Volume = 1.5
 sick.Playing = PLAYSONG
 if EQUIPPED == false then
-	ShoulderLock = false
 	Intro()
 
 	for i = 1, 85 do
