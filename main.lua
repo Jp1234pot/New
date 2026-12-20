@@ -1,6 +1,6 @@
-print("[ID]", script:GetFullName())
-print("[ID] CLASS:", script.ClassName)
-print("[ID] PARENT:", script.Parent and script.Parent:GetFullName())
+print("[ID] SCRIPT:", script and script:GetFullName() or "NIL")
+print("[ID] CLASS:", script and script.ClassName or "NIL")
+print("[ID] PARENT:", script and script.Parent and script.Parent:GetFullName() or "NIL")
 
 -- gObl00x Notification
 game:GetService("StarterGui"):SetCore("SendNotification", {
