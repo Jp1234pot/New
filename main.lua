@@ -167,7 +167,8 @@ lastframe = tick()
 ArtificialHB:Fire()
 local MAX_CATCHUP_STEPS = 4
 
-game:GetService("RunService").Heartbeat:connect(function(s)
+local RunService = game:GetService("RunService")
+local HeartbeatConnection = RunService.Heartbeat:Connect(function(s)
 	tf = tf + s
 
 	if tf >= frame then
@@ -359,6 +360,16 @@ local function InvalidateCharacterGeneration(generation)
 	DisconnectCharacterConnections()
 
 	CharacterGeneration = CharacterGeneration + 1
+
+	-- Allow in-flight Swait-based actions to observe invalidation and clean up.
+	task.delay(2, function()
+		if HeartbeatConnection then
+			HeartbeatConnection:Disconnect()
+			HeartbeatConnection = nil
+		end
+	end)
+
+	warn("[Lifecycle] Character ended; rerun after respawn.")
 
 	return true
 end
@@ -778,8 +789,11 @@ function WACKYEFFECT(Table)
 				end
 				for LOOP = 1, TIME do
 					Swait()
-					WACKYEFFECT_STATS.EffectUpdateSteps = WACKYEFFECT_STATS.EffectUpdateSteps + 1
-					if not IsEffectPartAlive(EFFECT) then
+						if not CharacterActive then
+							return
+						end
+						WACKYEFFECT_STATS.EffectUpdateSteps = WACKYEFFECT_STATS.EffectUpdateSteps + 1
+						if not IsEffectPartAlive(EFFECT) then
 						return
 					end
 					MSH.Scale = MSH.Scale - GROWTH / TIME
@@ -2379,16 +2393,16 @@ end
 function KeyUp(Key)
 	KEYHOLD = false
 end
-Mouse.Button1Down:connect(function(NEWKEY)
+CharacterConnections[#CharacterConnections + 1] = Mouse.Button1Down:Connect(function(NEWKEY)
 	MouseDown(NEWKEY)
 end)
-Mouse.Button1Up:connect(function(NEWKEY)
+CharacterConnections[#CharacterConnections + 1] = Mouse.Button1Up:Connect(function(NEWKEY)
 	MouseUp(NEWKEY)
 end)
-Mouse.KeyDown:connect(function(NEWKEY)
+CharacterConnections[#CharacterConnections + 1] = Mouse.KeyDown:Connect(function(NEWKEY)
 	KeyDown(NEWKEY)
 end)
-Mouse.KeyUp:connect(function(NEWKEY)
+CharacterConnections[#CharacterConnections + 1] = Mouse.KeyUp:Connect(function(NEWKEY)
 	KeyUp(NEWKEY)
 end)
 function unanchor()
@@ -2403,14 +2417,17 @@ function unanchor()
 		RootPart.Anchored = true
 	end
 end
-Humanoid.Changed:connect(function(Jump)
+CharacterConnections[#CharacterConnections + 1] = Humanoid.Changed:Connect(function(Jump)
 	if Jump == "Jump" and Disable_Jump == true then
 		Humanoid.Jump = false
 	end
 end)
 coroutine.resume(coroutine.create(function()
-	while true do
+	while CharacterActive do
 		Swait()
+		if not CharacterActive then
+			break
+		end
 		SINE = SINE + CHANGE
 	end
 end))
@@ -2524,7 +2541,7 @@ local function CreateShadowAfterimage()
 end
 
 
-while true do
+while CharacterActive do
     Swait()
 
     if not CharacterActive
@@ -2534,7 +2551,7 @@ while true do
         or not RootPart
         or not SHADOW
         or not SHADOW.Parent then
-        continue
+        break
     end
 	local TORSOVERTICALVELOCITY = RootPart.Velocity.y
 local TORSOVELOCITY = (RootPart.Velocity * VT(1, 0, 1)).Magnitude
