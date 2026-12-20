@@ -356,7 +356,12 @@ CharacterConnections[#CharacterConnections + 1] =
 function CreateMesh(MESH, PARENT, MESHTYPE, MESHID, TEXTUREID, SCALE, OFFSET)
 	local NEWMESH = IT(MESH)
 	if MESH == "SpecialMesh" then
-		NEWMESH.MeshType = MESHTYPE
+		local meshType = MESHTYPE
+	if type(meshType) == "string" then
+		meshType = Enum.MeshType[meshType]
+	end
+	assert(meshType, "[CreateMesh] Invalid MeshType: " .. tostring(MESHTYPE))
+	NEWMESH.MeshType = meshType
 		if MESHID ~= "nil" and MESHID ~= "" then
 			NEWMESH.MeshId = "http://www.roblox.com/asset/?id=" .. MESHID
 		end
@@ -371,7 +376,7 @@ function CreateMesh(MESH, PARENT, MESHTYPE, MESHID, TEXTUREID, SCALE, OFFSET)
 end
 function CreatePart(FORMFACTOR, PARENT, MATERIAL, REFLECTANCE, TRANSPARENCY, BRICKCOLOR, NAME, SIZE, ANCHOR)
 	local NEWPART = IT("Part")
-	NEWPART.formFactor = FORMFACTOR
+	-- FormFactor is deprecated and unnecessary because Size is assigned explicitly.
 	NEWPART.Reflectance = REFLECTANCE
 	NEWPART.Transparency = TRANSPARENCY
 	NEWPART.CanCollide = false
@@ -384,7 +389,12 @@ function CreatePart(FORMFACTOR, PARENT, MATERIAL, REFLECTANCE, TRANSPARENCY, BRI
 	NEWPART.Name = NAME
 	NEWPART.Size = SIZE
 	NEWPART.Position = Torso.Position
-	NEWPART.Material = MATERIAL
+	local material = MATERIAL
+	if type(material) == "string" then
+		material = Enum.Material[material]
+	end
+	assert(material, "[CreatePart] Invalid Material: " .. tostring(MATERIAL))
+	NEWPART.Material = material
 	NEWPART:BreakJoints()
 	NEWPART.Parent = PARENT
 	return NEWPART
@@ -495,8 +505,13 @@ function CreateLabel(PARENT, TEXT, TEXTCOLOR, TEXTFONTSIZE, TEXTFONT, TRANSPAREN
 	label.TextColor3 = TEXTCOLOR
 	label.TextStrokeTransparency = STROKETRANSPARENCY
 	label.TextTransparency = TRANSPARENCY
-	label.FontSize = TEXTFONTSIZE
-	label.Font = TEXTFONT
+	label.TextSize = math.max(8, math.floor(tonumber(TEXTFONTSIZE) or 14))
+	local font = TEXTFONT
+	if type(font) == "string" then
+		font = Enum.Font[font]
+	end
+	assert(font, "[CreateLabel] Invalid Font: " .. tostring(TEXTFONT))
+	label.Font = font
 	label.BorderSizePixel = BORDERSIZEPIXEL
 	label.TextScaled = false
 	label.Text = TEXT
@@ -505,7 +520,9 @@ function CreateLabel(PARENT, TEXT, TEXTCOLOR, TEXTFONTSIZE, TEXTFONT, TRANSPAREN
 	return label
 end
 function NoOutlines(PART)
-	PART.TopSurface, PART.BottomSurface, PART.LeftSurface, PART.RightSurface, PART.FrontSurface, PART.BackSurface = 10, 10, 10, 10, 10, 10
+	local smooth = Enum.SurfaceType.Smooth
+	PART.TopSurface, PART.BottomSurface, PART.LeftSurface, PART.RightSurface, PART.FrontSurface, PART.BackSurface =
+		smooth, smooth, smooth, smooth, smooth, smooth
 end
 function CreateWeldOrSnapOrMotor(TYPE, PARENT, PART0, PART1, C0, C1)
 	local NEWWELD = IT(TYPE)
@@ -993,10 +1010,10 @@ function MakeForm(PART, TYPE)
 		local MSH = IT("CylinderMesh", PART)
 	elseif TYPE == "Ball" then
 		local MSH = IT("SpecialMesh", PART)
-		MSH.MeshType = "Sphere"
+		MSH.MeshType = Enum.MeshType.Sphere
 	elseif TYPE == "Wedge" then
 		local MSH = IT("SpecialMesh", PART)
-		MSH.MeshType = "Wedge"
+		MSH.MeshType = Enum.MeshType.Wedge
 	end
 end
 Debris = game:GetService("Debris")
@@ -1087,7 +1104,7 @@ else
 end
 local SKILLTEXTCOLOR = C3(1, 1, 1)
 local SKILLFONT = "Fantasy"
-local SKILLTEXTSIZE = 6
+local SKILLTEXTSIZE = 14
 local ATTACKS = {
 	"Z-Tremor Punch",
 	"E-Meteor Impact",
@@ -1097,7 +1114,7 @@ local GUIS = {}
 for i = 1, #ATTACKS do
 	local SKILLFRAME = CreateFrame(WEAPONGUI, 1, 2, UD2(0.05, 0, 0.9 - 0.04 * i, 0), UD2(0.26, 0, 0.07, 0), C3(0, 0, 0), C3(0, 0, 0), "Skill Frame")
 	local SKILLTEXT = CreateLabel(SKILLFRAME, "[" .. ATTACKS[i] .. "]", SKILLTEXTCOLOR, SKILLTEXTSIZE, SKILLFONT, 0, 2, 0, "Skill text")
-	SKILLTEXT.TextXAlignment = "Left"
+	SKILLTEXT.TextXAlignment = Enum.TextXAlignment.Left
 	table.insert(GUIS, SKILLTEXT)
 end
 function ApplyDamage(Humanoid, Damage)
@@ -1217,7 +1234,7 @@ end))
 						end
 					end
 					c.CanCollide = false
-					c.Material = "Neon"
+					c.Material = Enum.Material.Neon
 				elseif not c:IsA("Motor6D") then
 					c:Destroy()
 				end
@@ -2628,7 +2645,7 @@ SHADOW_LIGHT.Brightness = SHADOW_LIGHT.Brightness +
 				end
 			end
 			c.CanCollide = false
-			c.Material = "Neon"
+			c.Material = Enum.Material.Neon
 		elseif not c:IsA("Motor6D") then
 			c:Destroy()
 		end
