@@ -1,7 +1,3 @@
-print("[ID] SCRIPT:", script and script:GetFullName() or "NIL")
-print("[ID] CLASS:", script and script.ClassName or "NIL")
-print("[ID] PARENT:", script and script.Parent and script.Parent:GetFullName() or "NIL")
-
 -- gObl00x Notification
 game:GetService("StarterGui"):SetCore("SendNotification", {
     Title = "gOb scripts";
@@ -15,6 +11,10 @@ game:GetService("StarterGui"):SetCore("SendNotification", {
 
 -- Script Source
 script=game:GetObjects("rbxassetid://2967724627")[1]["FakeMouseMainConversion"]
+
+print("[ID] SCRIPT:", script and script:GetFullName() or "NIL")
+print("[ID] CLASS:", script and script.ClassName or "NIL")
+print("[ID] PARENT:", script and script.Parent and script.Parent:GetFullName() or "NIL")
 print("[BOOT CHECK] isfile:", type(isfile))
 print("[BOOT CHECK] writefile:", type(writefile))
 print("[BOOT CHECK] game.HttpGet:", type(game.HttpGet))
