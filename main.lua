@@ -1,29 +1,36 @@
 -- gObl00x Notification
-game:GetService("StarterGui"):SetCore("SendNotification", {
-    Title = "gOb scripts";
-    Text = "This Convert Is by gOb..";
-    Icon = "rbxthumb://type=Asset&id=126389658690593&w=150&h=150";
-    Duration = 15;
-})
+pcall(function()
+    game:GetService("StarterGui"):SetCore("SendNotification", {
+        Title = "gOb scripts";
+        Text = "This Convert Is by gOb..";
+        Icon = "rbxthumb://type=Asset&id=126389658690593&w=150&h=150";
+        Duration = 15;
+    })
+end)
 ----------------------------------------------------------------
 -- This edit/convert is by gObl00x ( random_hacke6 *RobloxUser* )--------------------
 -- Credits to SHACKLUSTER ---------
 
--- Script Source
-script=game:GetObjects("rbxassetid://2967724627")[1]["FakeMouseMainConversion"]
-print("[FM-CHK]", script:GetFullName(), "| FakeMouse:", script:FindFirstChild("FakeMouse") and script.FakeMouse:GetFullName() or "MISSING", "| children:", #script:GetChildren())
-
-print("[ID] SCRIPT:", script and script:GetFullName() or "NIL")
-print("[ID] CLASS:", script and script.ClassName or "NIL")
-print("[ID] PARENT:", script and script.Parent and script.Parent:GetFullName() or "NIL")
-print("[BOOT CHECK] isfile:", type(isfile))
-print("[BOOT CHECK] writefile:", type(writefile))
-print("[BOOT CHECK] game.HttpGet:", type(game.HttpGet))
-print("[BOOT CHECK] game.GetObjects:", type(game.GetObjects))
--- Soundtrack
-if not isfile("Internal.mp3") then 
-	writefile("Internal.mp3",game:HttpGet("https://github.com/gObl00x/Soundtracks/raw/refs/heads/main/Internal.mp3"))
- end
+-- The legacy input child expects a server bridge this client script does not create.
+-- The main script uses Player:GetMouse() directly, so the asset is unnecessary.
+local SOUNDTRACK_FILE = "Internal.mp3"
+local SOUNDTRACK_URL = "https://github.com/gObl00x/Soundtracks/raw/refs/heads/main/Internal.mp3"
+local function EnsureSoundtrack()
+    if type(isfile) ~= "function" or type(writefile) ~= "function" or type(game.HttpGet) ~= "function" then
+        return false, "executor file or HTTP APIs unavailable"
+    end
+    local okExists, exists = pcall(isfile, SOUNDTRACK_FILE)
+    if okExists and exists then return true end
+    local okDownload, data = pcall(function() return game:HttpGet(SOUNDTRACK_URL) end)
+    if not okDownload or type(data) ~= "string" or #data == 0 then
+        return false, "download failed: " .. tostring(data)
+    end
+    local okWrite, writeErr = pcall(writefile, SOUNDTRACK_FILE, data)
+    if not okWrite then return false, "file write failed: " .. tostring(writeErr) end
+    return true
+end
+local soundtrackReady, soundtrackError = EnsureSoundtrack()
+if not soundtrackReady then warn("[Audio Init] Soundtrack unavailable: " .. tostring(soundtrackError)) end
 --//====================================================\\--
 --||			     BASIS
 --\\====================================================//--
@@ -32,25 +39,27 @@ wait(0.2)
 
 Players = game:GetService("Players")
 Player = Players.LocalPlayer
-PlayerGui = Player.PlayerGui
+assert(Player, "[Bootstrap] LocalPlayer is unavailable")
+PlayerGui = Player:WaitForChild("PlayerGui")
 Cam = workspace.CurrentCamera
-Backpack = Player.Backpack
-Character = Player.Character
-Humanoid = Character.Humanoid
+Backpack = Player:WaitForChild("Backpack")
+Character = Player.Character or Player.CharacterAdded:Wait()
+Humanoid = Character:WaitForChild("Humanoid")
+assert(Humanoid.RigType == Enum.HumanoidRigType.R6, "[Rig] This animation requires an R6 character")
 Mouse = Player:GetMouse()
-RootPart = Character.HumanoidRootPart
-Torso = Character.Torso
-Head = Character.Head
-RightArm = Character["Right Arm"]
-LeftArm = Character["Left Arm"]
-RightLeg = Character["Right Leg"]
-LeftLeg = Character["Left Leg"]
-RootJoint = RootPart.RootJoint
-Neck = Torso.Neck
-RightShoulder = Torso["Right Shoulder"]
-LeftShoulder = Torso["Left Shoulder"]
-RightHip = Torso["Right Hip"]
-LeftHip = Torso["Left Hip"]
+RootPart = Character:WaitForChild("HumanoidRootPart")
+Torso = Character:WaitForChild("Torso")
+Head = Character:WaitForChild("Head")
+RightArm = Character:WaitForChild("Right Arm")
+LeftArm = Character:WaitForChild("Left Arm")
+RightLeg = Character:WaitForChild("Right Leg")
+LeftLeg = Character:WaitForChild("Left Leg")
+RootJoint = RootPart:WaitForChild("RootJoint")
+Neck = Torso:WaitForChild("Neck")
+RightShoulder = Torso:WaitForChild("Right Shoulder")
+LeftShoulder = Torso:WaitForChild("Left Shoulder")
+RightHip = Torso:WaitForChild("Right Hip")
+LeftHip = Torso:WaitForChild("Left Hip")
 local SoundService = game:GetService("SoundService")
 local sick = Instance.new("Sound", SoundService)
 IT = Instance.new
@@ -100,65 +109,19 @@ ROBLOXIDLEANIMATION.AnimationId = "http://www.roblox.com/asset/?id=180435571"
 local WEAPONGUI = IT("ScreenGui", PlayerGui)
 WEAPONGUI.Name = "Weapon GUI"
 WEAPONGUI.ResetOnSpawn = false
-local LS = game:GetService("LogService")
-LS.MessageOut:Connect(function(m, t)
-  if m:find("FakeMouse") then print("[LOG]", os.clock(), t.Name, m) end
-end)
-local SC = game:GetService("ScriptContext")
-
-SC.Error:Connect(function(msg, trace, scr)
-    print(
-        "[SCERR]",
-        os.clock(),
-        scr and scr:GetFullName() or "UNKNOWN",
-        msg,
-        trace
-    )
-end)
-task.spawn(function() error("SCERR_DIAGNOSTIC_SENTINEL") end)
-local function fmInfo(tag)
-  local fm = script:FindFirstChild("FakeMouse")
-  if not fm then print(tag, "MISSING") return end
-  local okD, d = pcall(function() return fm.Disabled end)
-  local okR, r = pcall(function() return fm.RunContext.Name end)
-  print(tag, os.clock(), fm.ClassName, "Disabled:", okD and tostring(d) or "n/a", "RunContext:", okR and r or "n/a")
-end
-fmInfo("[FM-PRE]")
-local fm = script:FindFirstChild("FakeMouse")
-if fm then
-    fm.Disabled = false
-end
-script.Parent = WEAPONGUI
-fmInfo("[FM-POST]")
+local RUNTIME_CONTAINER = Instance.new("Folder")
+RUNTIME_CONTAINER.Name = "Runtime"
+RUNTIME_CONTAINER.Parent = WEAPONGUI
+local originalArchivable = Character.Archivable
 Character.Archivable = true
-local SHADOW = Character:Clone()
+local cloneOk, shadowOrError = pcall(function() return Character:Clone() end)
+Character.Archivable = originalArchivable
+assert(cloneOk and shadowOrError, "[Clone] Failed to clone R6 character: " .. tostring(shadowOrError))
+local SHADOW = shadowOrError
 SHADOW.Parent = nil
 RootPart2 = SHADOW.HumanoidRootPart
 Torso2 = SHADOW.Torso
 Head2 = SHADOW.Head
-local function dumpHead(label, head)
-    if not head then
-        print("[HEAD " .. label .. "] NIL")
-        return
-    end
-
-    local kids = {}
-
-    for _, child in ipairs(head:GetChildren()) do
-        table.insert(kids, child.Name .. ":" .. child.ClassName)
-    end
-
-    print(
-        "[HEAD " .. label .. "]",
-        table.concat(kids, ", "),
-        "| SpecialMesh:",
-        head:FindFirstChildOfClass("SpecialMesh") and "YES" or "NO"
-    )
-end
-dumpHead("REAL", Head)
-dumpHead("C0", Head2)
-local C1Printed = false
-local C2Printed = false
 RightArm2 = SHADOW["Right Arm"]
 LeftArm2 = SHADOW["Left Arm"]
 RightLeg2 = SHADOW["Right Leg"]
@@ -170,7 +133,6 @@ LeftShoulder2 = Torso2["Left Shoulder"]
 RightHip2 = Torso2["Right Hip"]
 LeftHip2 = Torso2["Left Hip"]
 SHADOW.PrimaryPart = RootPart2
-Character.Archivable = false
 SHADOW.Name = Player.Name .. "'s War"
 local Effects = IT("Folder", Character)
 Effects.Name = "Effects"
@@ -185,37 +147,39 @@ local function CaptureTrace(tag: string, err: unknown): string
 	local formatted = string.format("[%s] gen=%d %s", tag, CharacterGeneration, okTrace and tostring(trace) or msg)
 	return formatted
 end
-local ANIMATOR = Humanoid.Animator
-local ANIMATE = Character.Animate
+local ANIMATOR = Humanoid:WaitForChild("Animator")
+local ANIMATE = Character:WaitForChild("Animate")
 local UNANCHOR = true
 local ROAR = 107174419602670
 local E = 1.32
 local PLAYSONG = true
 local REPLAY = false
-ArtificialHB = Instance.new("BindableEvent", script)
+local ArtificialHB = Instance.new("BindableEvent")
 ArtificialHB.Name = "ArtificialHB"
-script:WaitForChild("ArtificialHB")
+ArtificialHB.Parent = RUNTIME_CONTAINER
+RUNTIME_CONTAINER:WaitForChild("ArtificialHB")
 frame = Frame_Speed
 tf = 0
 allowframeloss = false
 tossremainder = false
 lastframe = tick()
-script.ArtificialHB:Fire()
+ArtificialHB:Fire()
 local MAX_CATCHUP_STEPS = 4
 
-game:GetService("RunService").Heartbeat:connect(function(s)
+local RunService = game:GetService("RunService")
+local HeartbeatConnection = RunService.Heartbeat:Connect(function(s)
 	tf = tf + s
 
 	if tf >= frame then
 		if allowframeloss then
-			script.ArtificialHB:Fire()
+			ArtificialHB:Fire()
 			lastframe = tick()
 		else
 			local rawSteps = math.floor(tf / frame)
 			local steps = math.min(rawSteps, MAX_CATCHUP_STEPS)
 
 			for _ = 1, steps do
-				script.ArtificialHB:Fire()
+				ArtificialHB:Fire()
 			end
 
 			lastframe = tick()
@@ -294,6 +258,27 @@ local function TrackCharacterActionResource(generation, resource, resourceType)
 	return resource
 end
 
+local function UntrackCharacterActionResource(generation, resource)
+	if not resource then
+		return
+	end
+
+	local resources = CharacterActionResources[generation]
+	if not resources then
+		return
+	end
+
+	for index = #resources, 1, -1 do
+		if resources[index].Resource == resource then
+			table.remove(resources, index)
+		end
+	end
+
+	if #resources == 0 then
+		CharacterActionResources[generation] = nil
+	end
+end
+
 local function TrackCharacterActionHumanoid(generation, humanoid)
 	if not humanoid or not humanoid:IsA("Humanoid") then
 		return
@@ -306,6 +291,7 @@ local function TrackCharacterActionHumanoid(generation, humanoid)
 		Type = "PlatformStand",
 		OriginalValue = humanoid.PlatformStand,
 	})
+	return humanoid
 end
 
 local function CleanupCharacterActions(generation)
@@ -374,6 +360,16 @@ local function InvalidateCharacterGeneration(generation)
 
 	CharacterGeneration = CharacterGeneration + 1
 
+	-- Allow in-flight Swait-based actions to observe invalidation and clean up.
+	task.delay(2, function()
+		if HeartbeatConnection then
+			HeartbeatConnection:Disconnect()
+			HeartbeatConnection = nil
+		end
+	end)
+
+	warn("[Lifecycle] Character ended; rerun after respawn.")
+
 	return true
 end
 
@@ -392,7 +388,12 @@ CharacterConnections[#CharacterConnections + 1] =
 function CreateMesh(MESH, PARENT, MESHTYPE, MESHID, TEXTUREID, SCALE, OFFSET)
 	local NEWMESH = IT(MESH)
 	if MESH == "SpecialMesh" then
-		NEWMESH.MeshType = MESHTYPE
+		local meshType = MESHTYPE
+		if type(meshType) == "string" then
+			meshType = Enum.MeshType[meshType]
+		end
+		assert(meshType, "[CreateMesh] Invalid MeshType: " .. tostring(MESHTYPE))
+		NEWMESH.MeshType = meshType
 		if MESHID ~= "nil" and MESHID ~= "" then
 			NEWMESH.MeshId = "http://www.roblox.com/asset/?id=" .. MESHID
 		end
@@ -407,7 +408,7 @@ function CreateMesh(MESH, PARENT, MESHTYPE, MESHID, TEXTUREID, SCALE, OFFSET)
 end
 function CreatePart(FORMFACTOR, PARENT, MATERIAL, REFLECTANCE, TRANSPARENCY, BRICKCOLOR, NAME, SIZE, ANCHOR)
 	local NEWPART = IT("Part")
-	NEWPART.formFactor = FORMFACTOR
+	-- FormFactor is deprecated and unnecessary because Size is assigned explicitly.
 	NEWPART.Reflectance = REFLECTANCE
 	NEWPART.Transparency = TRANSPARENCY
 	NEWPART.CanCollide = false
@@ -420,7 +421,12 @@ function CreatePart(FORMFACTOR, PARENT, MATERIAL, REFLECTANCE, TRANSPARENCY, BRI
 	NEWPART.Name = NAME
 	NEWPART.Size = SIZE
 	NEWPART.Position = Torso.Position
-	NEWPART.Material = MATERIAL
+	local material = MATERIAL
+	if type(material) == "string" then
+		material = Enum.Material[material]
+	end
+	assert(material, "[CreatePart] Invalid Material: " .. tostring(MATERIAL))
+	NEWPART.Material = material
 	NEWPART:BreakJoints()
 	NEWPART.Parent = PARENT
 	return NEWPART
@@ -531,8 +537,13 @@ function CreateLabel(PARENT, TEXT, TEXTCOLOR, TEXTFONTSIZE, TEXTFONT, TRANSPAREN
 	label.TextColor3 = TEXTCOLOR
 	label.TextStrokeTransparency = STROKETRANSPARENCY
 	label.TextTransparency = TRANSPARENCY
-	label.FontSize = TEXTFONTSIZE
-	label.Font = TEXTFONT
+	label.TextSize = math.max(8, math.floor(tonumber(TEXTFONTSIZE) or 14))
+	local font = TEXTFONT
+	if type(font) == "string" then
+		font = Enum.Font[font]
+	end
+	assert(font, "[CreateLabel] Invalid Font: " .. tostring(TEXTFONT))
+	label.Font = font
 	label.BorderSizePixel = BORDERSIZEPIXEL
 	label.TextScaled = false
 	label.Text = TEXT
@@ -541,7 +552,9 @@ function CreateLabel(PARENT, TEXT, TEXTCOLOR, TEXTFONTSIZE, TEXTFONT, TRANSPAREN
 	return label
 end
 function NoOutlines(PART)
-	PART.TopSurface, PART.BottomSurface, PART.LeftSurface, PART.RightSurface, PART.FrontSurface, PART.BackSurface = 10, 10, 10, 10, 10, 10
+	local smooth = Enum.SurfaceType.Smooth
+	PART.TopSurface, PART.BottomSurface, PART.LeftSurface, PART.RightSurface, PART.FrontSurface, PART.BackSurface =
+		smooth, smooth, smooth, smooth, smooth, smooth
 end
 function CreateWeldOrSnapOrMotor(TYPE, PARENT, PART0, PART1, C0, C1)
 	local NEWWELD = IT(TYPE)
@@ -560,16 +573,16 @@ function CreateSound(ID, PARENT, VOLUME, PITCH, DOESLOOP)
 		NEWSOUND.EmitterSize = VOLUME * 5
 		NEWSOUND.Parent = PARENT
 		NEWSOUND.Volume = VOLUME
-		NEWSOUND.Pitch = PITCH
-		NEWSOUND.SoundId = "http://www.roblox.com/asset/?id=" .. ID
-		NEWSOUND:play()
+		NEWSOUND.PlaybackSpeed = PITCH
+		NEWSOUND.SoundId = "rbxassetid://" .. ID
+		NEWSOUND:Play()
 		if DOESLOOP == true then
 			NEWSOUND.Looped = true
 		else
 			repeat
 				wait(1)
 			until NEWSOUND.Playing == false
-			NEWSOUND:remove()
+			NEWSOUND:Destroy()
 		end
 	end))
 	return NEWSOUND
@@ -581,6 +594,8 @@ end
 WACKYEFFECT_STATS = {
 	CreatedEffects = 0,
 	ActiveEffects = 0,
+	PeakActiveEffects = 0,
+	EffectUpdateSteps = 0,
 	TerminatedEffects = 0,
 	DestroyedEffects = 0,
 	ExternallyRemovedEffects = 0,
@@ -594,6 +609,8 @@ function ResetWackyEffectStats()
 	end
 	WACKYEFFECT_STATS.CreatedEffects = 0
 	WACKYEFFECT_STATS.ActiveEffects = 0
+	WACKYEFFECT_STATS.PeakActiveEffects = 0
+	WACKYEFFECT_STATS.EffectUpdateSteps = 0
 	WACKYEFFECT_STATS.TerminatedEffects = 0
 	WACKYEFFECT_STATS.DestroyedEffects = 0
 	WACKYEFFECT_STATS.ExternallyRemovedEffects = 0
@@ -662,6 +679,7 @@ function WACKYEFFECT(Table)
 				countedActive = true
 				WACKYEFFECT_STATS.CreatedEffects = WACKYEFFECT_STATS.CreatedEffects + 1
 				WACKYEFFECT_STATS.ActiveEffects = WACKYEFFECT_STATS.ActiveEffects + 1
+				WACKYEFFECT_STATS.PeakActiveEffects = math.max(WACKYEFFECT_STATS.PeakActiveEffects, WACKYEFFECT_STATS.ActiveEffects)
 			end
 		end
 
@@ -770,7 +788,11 @@ function WACKYEFFECT(Table)
 				end
 				for LOOP = 1, TIME do
 					Swait()
-					if not IsEffectPartAlive(EFFECT) then
+						if not CharacterActive then
+							return
+						end
+						WACKYEFFECT_STATS.EffectUpdateSteps = WACKYEFFECT_STATS.EffectUpdateSteps + 1
+						if not IsEffectPartAlive(EFFECT) then
 						return
 					end
 					MSH.Scale = MSH.Scale - GROWTH / TIME
@@ -1023,10 +1045,10 @@ function MakeForm(PART, TYPE)
 		local MSH = IT("CylinderMesh", PART)
 	elseif TYPE == "Ball" then
 		local MSH = IT("SpecialMesh", PART)
-		MSH.MeshType = "Sphere"
+		MSH.MeshType = Enum.MeshType.Sphere
 	elseif TYPE == "Wedge" then
 		local MSH = IT("SpecialMesh", PART)
-		MSH.MeshType = "Wedge"
+		MSH.MeshType = Enum.MeshType.Wedge
 	end
 end
 Debris = game:GetService("Debris")
@@ -1042,17 +1064,22 @@ function GetRoot(MODEL, ROOT)
 	end
 end
 function FacialShadow()
+	local headMesh = Head:FindFirstChildOfClass("SpecialMesh")
+	if not headMesh then
+		warn("[FacialShadow] R6 Head has no SpecialMesh; skipping facial shadow")
+		return function() end
+	end
 	local SHADOWS = {}
 	for i = 1, 16 do
 		local FACE = CreatePart(3, Effects, "Fabric", 0, 0 + (i - 1) / 16.2, "Dark stone grey", "FaceGradient", VT(1.01, 0.65, 1.01), false)
 		FACE.Color = C3(0, 0, 0)
-		Head:FindFirstChildOfClass("SpecialMesh"):Clone().Parent = FACE
+		headMesh:Clone().Parent = FACE
 		CreateWeldOrSnapOrMotor("Weld", Head, Head, FACE, CF(0, 0.45 - (i - 1) / 25, 0), CF(0, 0, 0))
 		table.insert(SHADOWS, FACE)
 	end
 	local function UNDO()
 		for i = 1, #SHADOWS do
-			SHADOWS[i]:remove()
+			SHADOWS[i]:Destroy()
 		end
 	end
 	return UNDO
@@ -1112,7 +1139,7 @@ else
 end
 local SKILLTEXTCOLOR = C3(1, 1, 1)
 local SKILLFONT = "Fantasy"
-local SKILLTEXTSIZE = 6
+local SKILLTEXTSIZE = 14
 local ATTACKS = {
 	"Z-Tremor Punch",
 	"E-Meteor Impact",
@@ -1122,7 +1149,7 @@ local GUIS = {}
 for i = 1, #ATTACKS do
 	local SKILLFRAME = CreateFrame(WEAPONGUI, 1, 2, UD2(0.05, 0, 0.9 - 0.04 * i, 0), UD2(0.26, 0, 0.07, 0), C3(0, 0, 0), C3(0, 0, 0), "Skill Frame")
 	local SKILLTEXT = CreateLabel(SKILLFRAME, "[" .. ATTACKS[i] .. "]", SKILLTEXTCOLOR, SKILLTEXTSIZE, SKILLFONT, 0, 2, 0, "Skill text")
-	SKILLTEXT.TextXAlignment = "Left"
+	SKILLTEXT.TextXAlignment = Enum.TextXAlignment.Left
 	table.insert(GUIS, SKILLTEXT)
 end
 function ApplyDamage(Humanoid, Damage)
@@ -1242,7 +1269,7 @@ end))
 						end
 					end
 					c.CanCollide = false
-					c.Material = "Neon"
+					c.Material = Enum.Material.Neon
 				elseif not c:IsA("Motor6D") then
 					c:Destroy()
 				end
@@ -1252,11 +1279,7 @@ end))
 			RightHip.C0 = Clerp(RightHip.C0, CF(1, -1, -0.01) * ANGLES(RAD(-12), RAD(80), RAD(0)) * ANGLES(RAD(-2), RAD(0), RAD(0)), 1 / Animation_Speed)
 			LeftHip.C0 = Clerp(LeftHip.C0, CF(-1, -1, -0.01) * ANGLES(RAD(0), RAD(-60), RAD(0)) * ANGLES(RAD(-2), RAD(0), RAD(0)), 1 / Animation_Speed)
 		until ATTACK == false
-		if not C1Printed then
-			C1Printed = true
-			dumpHead("C1", Head2)
-		end
-	end))
+		end))
 	wait(1)
 
 	if not IsCharacterGenerationActive(actionGeneration) then
@@ -1646,6 +1669,7 @@ function Throw()
 	end
 	local IMPACT = false
 	WELD:Destroy()
+	UntrackCharacterActionResource(actionGeneration, WELD)
 	WELD = nil
 	RootPart.CFrame = CF(RightArm2.CFrame * CF(0, -3, 0).p, Mouse.Hit.p)
 	CreateSound(588693579, RightArm2, 6, MRANDOM(8, 12) / 10, false)
@@ -1720,7 +1744,6 @@ function Throw()
 		do
 			local PLAYING = false
 			actionHumanoid.PlatformStand = false
-			local REPLAY = true
 			local FLING = false
 			coroutine.resume(coroutine.create(function()
 				local ROCKS = MRANDOM(8, 13)
@@ -1880,6 +1903,7 @@ end
 				if not IsCharacterGenerationActive(actionGeneration) then
 					if throwKeyConn then
 						throwKeyConn:Disconnect()
+						UntrackCharacterActionResource(actionGeneration, throwKeyConn)
 						throwKeyConn = nil
 					end
 					return
@@ -1887,6 +1911,7 @@ end
 
 				if NEWKEY == "e" then
 					throwKeyConn:Disconnect()
+					UntrackCharacterActionResource(actionGeneration, throwKeyConn)
 					throwKeyConn = nil
 					PLAYING = true
 				end
@@ -1919,6 +1944,7 @@ end
 			end
 									if throwKeyConn then
 				throwKeyConn:Disconnect()
+				UntrackCharacterActionResource(actionGeneration, throwKeyConn)
 				throwKeyConn = nil
 			end
 			if PLAYING == true then
@@ -1967,38 +1993,9 @@ UNANCHOR = true
 task.wait(0.2)
 
 local touchGui = PlayerGui:FindFirstChild("TouchGui")
-	local StarterGui = game:GetService("StarterGui")
-
-local coreTouchEnabled = "unknown"
-local coreTouchOk, coreTouchResult = pcall(function()
-    return StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.TouchControls)
-end)
-
-if coreTouchOk then
-    coreTouchEnabled = tostring(coreTouchResult)
-end
-
-print("[TOUCH AUDIT] TouchGui:", touchGui)
-print("[TOUCH AUDIT] Core touch enabled:", coreTouchEnabled)
-print("[TOUCH AUDIT] PlayerGui children:")
-
-for _, child in ipairs(PlayerGui:GetChildren()) do
-    print("[TOUCH AUDIT]", child.Name, child.ClassName)
-end
-
-print("[THROW CHECK] PlatformStand:", Humanoid.PlatformStand)
-print("[THROW CHECK] State:", Humanoid:GetState().Name)
-print("[THROW CHECK] Root anchored:", RootPart.Anchored)
-print("[THROW CHECK] WalkSpeed:", Humanoid.WalkSpeed)
-print("[THROW CHECK] TouchGui exists:", touchGui ~= nil)
-print("[THROW CHECK] TouchGui enabled:", touchGui and touchGui.Enabled)
-
-if touchGui then
-    touchGui.Enabled = true
-end
-
+if touchGui then touchGui.Enabled = true end
 task.wait(0.2)
-print("[THROW CHECK] TouchGui after restore:", touchGui and touchGui.Enabled)
+
 
 REPLAY = false
 ATTACK = false
@@ -2015,6 +2012,7 @@ Rooted = false
 		pcall(function()
 			throwKeyConn:Disconnect()
 		end)
+		UntrackCharacterActionResource(actionGeneration, throwKeyConn)
 		throwKeyConn = nil
 	end
 
@@ -2022,6 +2020,7 @@ Rooted = false
 		pcall(function()
 			WELD:Destroy()
 		end)
+		UntrackCharacterActionResource(actionGeneration, WELD)
 		WELD = nil
 	end
 
@@ -2035,6 +2034,7 @@ Rooted = false
 			actionHumanoid.PlatformStand = false
 		end
 	end)
+	UntrackCharacterActionResource(actionGeneration, actionHumanoid)
 
 	if IsCharacterGenerationActive(actionGeneration) then
 		UNANCHOR = true
@@ -2192,6 +2192,7 @@ function Uppercut()
 			if not IsCharacterGenerationActive(actionGeneration) then
 				if uppercutKeyConn then
 					uppercutKeyConn:Disconnect()
+					UntrackCharacterActionResource(actionGeneration, uppercutKeyConn)
 					uppercutKeyConn = nil
 				end
 				return
@@ -2297,6 +2298,7 @@ function Uppercut()
 	end
 			if uppercutKeyConn then
 		uppercutKeyConn:Disconnect()
+		UntrackCharacterActionResource(actionGeneration, uppercutKeyConn)
 		uppercutKeyConn = nil
 	end
 	if HITTING > 4 then
@@ -2390,16 +2392,16 @@ end
 function KeyUp(Key)
 	KEYHOLD = false
 end
-Mouse.Button1Down:connect(function(NEWKEY)
+CharacterConnections[#CharacterConnections + 1] = Mouse.Button1Down:Connect(function(NEWKEY)
 	MouseDown(NEWKEY)
 end)
-Mouse.Button1Up:connect(function(NEWKEY)
+CharacterConnections[#CharacterConnections + 1] = Mouse.Button1Up:Connect(function(NEWKEY)
 	MouseUp(NEWKEY)
 end)
-Mouse.KeyDown:connect(function(NEWKEY)
+CharacterConnections[#CharacterConnections + 1] = Mouse.KeyDown:Connect(function(NEWKEY)
 	KeyDown(NEWKEY)
 end)
-Mouse.KeyUp:connect(function(NEWKEY)
+CharacterConnections[#CharacterConnections + 1] = Mouse.KeyUp:Connect(function(NEWKEY)
 	KeyUp(NEWKEY)
 end)
 function unanchor()
@@ -2414,14 +2416,17 @@ function unanchor()
 		RootPart.Anchored = true
 	end
 end
-Humanoid.Changed:connect(function(Jump)
+CharacterConnections[#CharacterConnections + 1] = Humanoid.Changed:Connect(function(Jump)
 	if Jump == "Jump" and Disable_Jump == true then
 		Humanoid.Jump = false
 	end
 end)
 coroutine.resume(coroutine.create(function()
-	while true do
+	while CharacterActive do
 		Swait()
+		if not CharacterActive then
+			break
+		end
 		SINE = SINE + CHANGE
 	end
 end))
@@ -2456,14 +2461,6 @@ if EQUIPPED == false then
 		Swait()
 	end
 
-	print("Created:", WACKYEFFECT_STATS.CreatedEffects)
-	print("Active:", WACKYEFFECT_STATS.ActiveEffects)
-	print("Terminated:", WACKYEFFECT_STATS.TerminatedEffects)
-	print("Destroyed:", WACKYEFFECT_STATS.DestroyedEffects)
-	print("External:", WACKYEFFECT_STATS.ExternallyRemovedEffects)
-	print("Sound waits:", WACKYEFFECT_STATS.EffectsWaitingForSound)
-	print("Failures:", WACKYEFFECT_STATS.EffectFailures)
-	print("Last error:", WACKYEFFECT_STATS.LastError)
 end
 
 local LightingService = game:GetService("Lighting")
@@ -2543,7 +2540,7 @@ local function CreateShadowAfterimage()
 end
 
 
-while true do
+while CharacterActive do
     Swait()
 
     if not CharacterActive
@@ -2553,7 +2550,7 @@ while true do
         or not RootPart
         or not SHADOW
         or not SHADOW.Parent then
-        continue
+        break
     end
 	local TORSOVERTICALVELOCITY = RootPart.Velocity.y
 local TORSOVELOCITY = (RootPart.Velocity * VT(1, 0, 1)).Magnitude
@@ -2695,14 +2692,10 @@ SHADOW_LIGHT.Brightness = SHADOW_LIGHT.Brightness +
 				end
 			end
 			c.CanCollide = false
-			c.Material = "Neon"
+			c.Material = Enum.Material.Neon
 		elseif not c:IsA("Motor6D") then
 			c:Destroy()
 		end
-	end
-	if not C2Printed then
-		C2Printed = true
-		dumpHead("C2", Head2)
 	end
 end
 --//====================================================\\--
