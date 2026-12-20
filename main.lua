@@ -176,6 +176,14 @@ Effects.Name = "Effects"
 local CharacterGeneration = 1
 local CharacterActive = true
 local CharacterConnections = {}
+local function CaptureTrace(tag: string, err: unknown): string
+	local msg = tostring(err)
+	local okTrace, trace = pcall(function()
+		return debug.traceback(msg, 2)
+	end)
+	local formatted = string.format("[%s] gen=%d %s", tag, CharacterGeneration, okTrace and tostring(trace) or msg)
+	return formatted
+end
 local ANIMATOR = Humanoid.Animator
 local ANIMATE = Character.Animate
 local UNANCHOR = true
@@ -704,7 +712,8 @@ function WACKYEFFECT(Table)
 			end
 		end
 
-		local ok, err = pcall(function()
+		local traceLog: string? = nil
+		local ok = xpcall(function()
 			local PLAYSSOUND = false
 			local SOUND = nil
 
@@ -812,11 +821,15 @@ function WACKYEFFECT(Table)
 					end
 				end
 			end
+		end, function(err)
+			traceLog = CaptureTrace("WACKYEFFECT", err)
+			return traceLog
 		end)
 
 		if not ok then
 			WACKYEFFECT_STATS.EffectFailures = WACKYEFFECT_STATS.EffectFailures + 1
-			WACKYEFFECT_STATS.LastError = tostring(err)
+			WACKYEFFECT_STATS.LastError = traceLog or "Unknown WACKYEFFECT failure"
+			warn(WACKYEFFECT_STATS.LastError)
 		end
 
 		cleanupEffect()
@@ -1991,7 +2004,11 @@ ATTACK = false
 Rooted = false
 	end
 
-	local ok, err = pcall(RunThrow)
+	local traceLog: string? = nil
+	local ok = xpcall(RunThrow, function(err)
+		traceLog = CaptureTrace("Throw", err)
+		return traceLog
+	end)
 
 	if throwKeyConn then
 		pcall(function()
@@ -2025,7 +2042,7 @@ Rooted = false
 	end
 
 	if not ok then
-		warn("[Throw] Action terminated with an error:", err)
+		warn(traceLog or "[Throw] Action terminated with an unknown error")
 	end
 end
 function Uppercut()
