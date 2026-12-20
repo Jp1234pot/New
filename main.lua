@@ -258,6 +258,27 @@ local function TrackCharacterActionResource(generation, resource, resourceType)
 	return resource
 end
 
+local function UntrackCharacterActionResource(generation, resource)
+	if not resource then
+		return
+	end
+
+	local resources = CharacterActionResources[generation]
+	if not resources then
+		return
+	end
+
+	for index = #resources, 1, -1 do
+		if resources[index].Resource == resource then
+			table.remove(resources, index)
+		end
+	end
+
+	if #resources == 0 then
+		CharacterActionResources[generation] = nil
+	end
+end
+
 local function TrackCharacterActionHumanoid(generation, humanoid)
 	if not humanoid or not humanoid:IsA("Humanoid") then
 		return
@@ -270,6 +291,7 @@ local function TrackCharacterActionHumanoid(generation, humanoid)
 		Type = "PlatformStand",
 		OriginalValue = humanoid.PlatformStand,
 	})
+	return humanoid
 end
 
 local function CleanupCharacterActions(generation)
@@ -1634,6 +1656,7 @@ function Throw()
 	end
 	local IMPACT = false
 	WELD:Destroy()
+	UntrackCharacterActionResource(actionGeneration, WELD)
 	WELD = nil
 	RootPart.CFrame = CF(RightArm2.CFrame * CF(0, -3, 0).p, Mouse.Hit.p)
 	CreateSound(588693579, RightArm2, 6, MRANDOM(8, 12) / 10, false)
@@ -1867,6 +1890,7 @@ end
 				if not IsCharacterGenerationActive(actionGeneration) then
 					if throwKeyConn then
 						throwKeyConn:Disconnect()
+						UntrackCharacterActionResource(actionGeneration, throwKeyConn)
 						throwKeyConn = nil
 					end
 					return
@@ -1874,6 +1898,7 @@ end
 
 				if NEWKEY == "e" then
 					throwKeyConn:Disconnect()
+					UntrackCharacterActionResource(actionGeneration, throwKeyConn)
 					throwKeyConn = nil
 					PLAYING = true
 				end
@@ -1906,6 +1931,7 @@ end
 			end
 									if throwKeyConn then
 				throwKeyConn:Disconnect()
+				UntrackCharacterActionResource(actionGeneration, throwKeyConn)
 				throwKeyConn = nil
 			end
 			if PLAYING == true then
@@ -1973,6 +1999,7 @@ Rooted = false
 		pcall(function()
 			throwKeyConn:Disconnect()
 		end)
+		UntrackCharacterActionResource(actionGeneration, throwKeyConn)
 		throwKeyConn = nil
 	end
 
@@ -1980,6 +2007,7 @@ Rooted = false
 		pcall(function()
 			WELD:Destroy()
 		end)
+		UntrackCharacterActionResource(actionGeneration, WELD)
 		WELD = nil
 	end
 
@@ -1993,6 +2021,7 @@ Rooted = false
 			actionHumanoid.PlatformStand = false
 		end
 	end)
+	UntrackCharacterActionResource(actionGeneration, actionHumanoid)
 
 	if IsCharacterGenerationActive(actionGeneration) then
 		UNANCHOR = true
@@ -2150,6 +2179,7 @@ function Uppercut()
 			if not IsCharacterGenerationActive(actionGeneration) then
 				if uppercutKeyConn then
 					uppercutKeyConn:Disconnect()
+					UntrackCharacterActionResource(actionGeneration, uppercutKeyConn)
 					uppercutKeyConn = nil
 				end
 				return
@@ -2255,6 +2285,7 @@ function Uppercut()
 	end
 			if uppercutKeyConn then
 		uppercutKeyConn:Disconnect()
+		UntrackCharacterActionResource(actionGeneration, uppercutKeyConn)
 		uppercutKeyConn = nil
 	end
 	if HITTING > 4 then
