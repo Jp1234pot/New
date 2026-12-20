@@ -104,6 +104,17 @@ local LS = game:GetService("LogService")
 LS.MessageOut:Connect(function(m, t)
   if m:find("FakeMouse") then print("[LOG]", os.clock(), t.Name, m) end
 end)
+local SC = game:GetService("ScriptContext")
+
+SC.Error:Connect(function(msg, trace, scr)
+    print(
+        "[SCERR]",
+        os.clock(),
+        scr and scr:GetFullName() or "UNKNOWN",
+        msg,
+        trace
+    )
+end)
 local function fmInfo(tag)
   local fm = script:FindFirstChild("FakeMouse")
   if not fm then print(tag, "MISSING") return end
@@ -114,7 +125,7 @@ end
 fmInfo("[FM-PRE]")
 local fm = script:FindFirstChild("FakeMouse")
 if fm then
-    fm.Disabled = true
+    fm.Disabled = false
 end
 script.Parent = WEAPONGUI
 fmInfo("[FM-POST]")
