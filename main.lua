@@ -1073,7 +1073,10 @@ function FacialShadow()
 	for i = 1, 16 do
 		local FACE = CreatePart(3, Effects, "Fabric", 0, 0 + (i - 1) / 16.2, "Dark stone grey", "FaceGradient", VT(1.01, 0.65, 1.01), false)
 		FACE.Color = C3(0, 0, 0)
-		headMesh:Clone().Parent = FACE
+		local faceMesh = headMesh:Clone()
+		-- FacialShadow is a monochrome silhouette; retain the geometry, not the head's face texture.
+		faceMesh.TextureId = ""
+		faceMesh.Parent = FACE
 		CreateWeldOrSnapOrMotor("Weld", Head, Head, FACE, CF(0, 0.45 - (i - 1) / 25, 0), CF(0, 0, 0))
 		table.insert(SHADOWS, FACE)
 	end
