@@ -115,6 +115,7 @@ SC.Error:Connect(function(msg, trace, scr)
         trace
     )
 end)
+task.spawn(function() error("SCERR_DIAGNOSTIC_SENTINEL") end)
 local function fmInfo(tag)
   local fm = script:FindFirstChild("FakeMouse")
   if not fm then print(tag, "MISSING") return end
