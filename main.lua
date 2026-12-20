@@ -100,7 +100,20 @@ ROBLOXIDLEANIMATION.AnimationId = "http://www.roblox.com/asset/?id=180435571"
 local WEAPONGUI = IT("ScreenGui", PlayerGui)
 WEAPONGUI.Name = "Weapon GUI"
 WEAPONGUI.ResetOnSpawn = false
+local LS = game:GetService("LogService")
+LS.MessageOut:Connect(function(m, t)
+  if m:find("FakeMouse") then print("[LOG]", os.clock(), t.Name, m) end
+end)
+local function fmInfo(tag)
+  local fm = script:FindFirstChild("FakeMouse")
+  if not fm then print(tag, "MISSING") return end
+  local okD, d = pcall(function() return fm.Disabled end)
+  local okR, r = pcall(function() return fm.RunContext.Name end)
+  print(tag, os.clock(), fm.ClassName, "Disabled:", okD and tostring(d) or "n/a", "RunContext:", okR and r or "n/a")
+end
+fmInfo("[FM-PRE]")
 script.Parent = WEAPONGUI
+fmInfo("[FM-POST]")
 Character.Archivable = true
 local SHADOW = Character:Clone()
 SHADOW.Parent = nil
