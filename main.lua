@@ -112,6 +112,10 @@ local function fmInfo(tag)
   print(tag, os.clock(), fm.ClassName, "Disabled:", okD and tostring(d) or "n/a", "RunContext:", okR and r or "n/a")
 end
 fmInfo("[FM-PRE]")
+local fm = script:FindFirstChild("FakeMouse")
+if fm then
+    fm.Disabled = true
+end
 script.Parent = WEAPONGUI
 fmInfo("[FM-POST]")
 Character.Archivable = true
