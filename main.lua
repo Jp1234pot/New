@@ -11,6 +11,7 @@ game:GetService("StarterGui"):SetCore("SendNotification", {
 
 -- Script Source
 script=game:GetObjects("rbxassetid://2967724627")[1]["FakeMouseMainConversion"]
+print("[FM-CHK]", script:GetFullName(), "| FakeMouse:", script:FindFirstChild("FakeMouse") and script.FakeMouse:GetFullName() or "MISSING", "| children:", #script:GetChildren())
 
 print("[ID] SCRIPT:", script and script:GetFullName() or "NIL")
 print("[ID] CLASS:", script and script.ClassName or "NIL")
