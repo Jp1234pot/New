@@ -133,7 +133,6 @@ LeftShoulder2 = Torso2["Left Shoulder"]
 RightHip2 = Torso2["Right Hip"]
 LeftHip2 = Torso2["Left Hip"]
 SHADOW.PrimaryPart = RootPart2
-Character.Archivable = false
 SHADOW.Name = Player.Name .. "'s War"
 local Effects = IT("Folder", Character)
 Effects.Name = "Effects"
@@ -148,8 +147,8 @@ local function CaptureTrace(tag: string, err: unknown): string
 	local formatted = string.format("[%s] gen=%d %s", tag, CharacterGeneration, okTrace and tostring(trace) or msg)
 	return formatted
 end
-local ANIMATOR = Humanoid.Animator
-local ANIMATE = Character.Animate
+local ANIMATOR = Humanoid:WaitForChild("Animator")
+local ANIMATE = Character:WaitForChild("Animate")
 local UNANCHOR = true
 local ROAR = 107174419602670
 local E = 1.32
@@ -390,11 +389,11 @@ function CreateMesh(MESH, PARENT, MESHTYPE, MESHID, TEXTUREID, SCALE, OFFSET)
 	local NEWMESH = IT(MESH)
 	if MESH == "SpecialMesh" then
 		local meshType = MESHTYPE
-	if type(meshType) == "string" then
-		meshType = Enum.MeshType[meshType]
-	end
-	assert(meshType, "[CreateMesh] Invalid MeshType: " .. tostring(MESHTYPE))
-	NEWMESH.MeshType = meshType
+		if type(meshType) == "string" then
+			meshType = Enum.MeshType[meshType]
+		end
+		assert(meshType, "[CreateMesh] Invalid MeshType: " .. tostring(MESHTYPE))
+		NEWMESH.MeshType = meshType
 		if MESHID ~= "nil" and MESHID ~= "" then
 			NEWMESH.MeshId = "http://www.roblox.com/asset/?id=" .. MESHID
 		end
@@ -574,16 +573,16 @@ function CreateSound(ID, PARENT, VOLUME, PITCH, DOESLOOP)
 		NEWSOUND.EmitterSize = VOLUME * 5
 		NEWSOUND.Parent = PARENT
 		NEWSOUND.Volume = VOLUME
-		NEWSOUND.Pitch = PITCH
-		NEWSOUND.SoundId = "http://www.roblox.com/asset/?id=" .. ID
-		NEWSOUND:play()
+		NEWSOUND.PlaybackSpeed = PITCH
+		NEWSOUND.SoundId = "rbxassetid://" .. ID
+		NEWSOUND:Play()
 		if DOESLOOP == true then
 			NEWSOUND.Looped = true
 		else
 			repeat
 				wait(1)
 			until NEWSOUND.Playing == false
-			NEWSOUND:remove()
+			NEWSOUND:Destroy()
 		end
 	end))
 	return NEWSOUND
