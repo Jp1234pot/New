@@ -1,3 +1,7 @@
+print("[ID]", script:GetFullName())
+print("[ID] CLASS:", script.ClassName)
+print("[ID] PARENT:", script.Parent and script.Parent:GetFullName())
+
 -- gObl00x Notification
 game:GetService("StarterGui"):SetCore("SendNotification", {
     Title = "gOb scripts";
@@ -102,6 +106,29 @@ SHADOW.Parent = nil
 RootPart2 = SHADOW.HumanoidRootPart
 Torso2 = SHADOW.Torso
 Head2 = SHADOW.Head
+local function dumpHead(label, head)
+    if not head then
+        print("[HEAD " .. label .. "] NIL")
+        return
+    end
+
+    local kids = {}
+
+    for _, child in ipairs(head:GetChildren()) do
+        table.insert(kids, child.Name .. ":" .. child.ClassName)
+    end
+
+    print(
+        "[HEAD " .. label .. "]",
+        table.concat(kids, ", "),
+        "| SpecialMesh:",
+        head:FindFirstChildOfClass("SpecialMesh") and "YES" or "NO"
+    )
+end
+dumpHead("REAL", Head)
+dumpHead("C0", Head2)
+local C1Printed = false
+local C2Printed = false
 RightArm2 = SHADOW["Right Arm"]
 LeftArm2 = SHADOW["Left Arm"]
 RightLeg2 = SHADOW["Right Leg"]
@@ -1182,6 +1209,10 @@ end))
 			RightHip.C0 = Clerp(RightHip.C0, CF(1, -1, -0.01) * ANGLES(RAD(-12), RAD(80), RAD(0)) * ANGLES(RAD(-2), RAD(0), RAD(0)), 1 / Animation_Speed)
 			LeftHip.C0 = Clerp(LeftHip.C0, CF(-1, -1, -0.01) * ANGLES(RAD(0), RAD(-60), RAD(0)) * ANGLES(RAD(-2), RAD(0), RAD(0)), 1 / Animation_Speed)
 		until ATTACK == false
+		if not C1Printed then
+			C1Printed = true
+			dumpHead("C1", Head2)
+		end
 	end))
 	wait(1)
 
@@ -2621,6 +2652,10 @@ SHADOW_LIGHT.Brightness = SHADOW_LIGHT.Brightness +
 		elseif not c:IsA("Motor6D") then
 			c:Destroy()
 		end
+	end
+	if not C2Printed then
+		C2Printed = true
+		dumpHead("C2", Head2)
 	end
 end
 --//====================================================\\--
