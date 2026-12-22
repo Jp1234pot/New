@@ -1042,20 +1042,32 @@ function GetRoot(MODEL, ROOT)
 	end
 end
 function FacialShadow()
+	local mesh = Head:FindFirstChildOfClass("SpecialMesh")
+	if not mesh then
+		warn("FacialShadow: Head has no SpecialMesh")
+		return function() end
+	end
+
+	-- remove leftovers from an interrupted attack
+	for _, p in ipairs(Effects:GetChildren()) do
+		if p.Name == "FaceGradient" then p:Destroy() end
+	end
+
 	local SHADOWS = {}
 	for i = 1, 16 do
-		local FACE = CreatePart(3, Effects, "Fabric", 0, 0 + (i - 1) / 16.2, "Dark stone grey", "FaceGradient", VT(1.01, 0.65, 1.01), false)
+		local FACE = CreatePart(3, Effects, "Fabric", 0, (i - 1) / 16.2, "Dark stone grey", "FaceGradient", VT(1.01, 0.65, 1.01), false)
 		FACE.Color = C3(0, 0, 0)
-		Head:FindFirstChildOfClass("SpecialMesh"):Clone().Parent = FACE
+		FACE.Massless = true
+		local copy = mesh:Clone()
+		copy.TextureId = ""
+		copy.Parent = FACE
 		CreateWeldOrSnapOrMotor("Weld", Head, Head, FACE, CF(0, 0.45 - (i - 1) / 25, 0), CF(0, 0, 0))
 		table.insert(SHADOWS, FACE)
 	end
-	local function UNDO()
-		for i = 1, #SHADOWS do
-			SHADOWS[i]:remove()
-		end
+
+	return function()
+		for _, p in ipairs(SHADOWS) do p:Destroy() end
 	end
-	return UNDO
 end
 function CreateFlyingDebree(FLOOR, POSITION, AMOUNT, BLOCKSIZE, SWAIT, STRENGTH)
 	if FLOOR ~= nil then
@@ -1094,6 +1106,11 @@ LeftHip2.C0 = CF(-1 * SIZE, -1 * SIZE, 0 * SIZE) * ANGLES(RAD(0), RAD(-90), RAD(
 RightHip2.C1 = CF(0.5 * SIZE, 1 * SIZE, 0 * SIZE) * ANGLES(RAD(0), RAD(90), RAD(0)) * ANGLES(RAD(0), RAD(0), RAD(0))
 LeftHip2.C1 = CF(-0.5 * SIZE, 1 * SIZE, 0 * SIZE) * ANGLES(RAD(0), RAD(-90), RAD(0)) * ANGLES(RAD(0), RAD(0), RAD(0))
 Head2.Size = VT(1, 1, 1) * SIZE
+for _, child in ipairs(Head2:GetChildren()) do
+	if child:IsA("DataModelMesh") then
+		child:Destroy()
+	end
+end
 
 if USE_ORIGINAL_JOINT_PARENTS then
 	RootJoint2.Parent = RootPart
