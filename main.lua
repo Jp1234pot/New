@@ -11,15 +11,6 @@ game:GetService("StarterGui"):SetCore("SendNotification", {
 
 -- Script Source
 script=game:GetObjects("rbxassetid://2967724627")[1]["FakeMouseMainConversion"]
-print("[FM-CHK]", script:GetFullName(), "| FakeMouse:", script:FindFirstChild("FakeMouse") and script.FakeMouse:GetFullName() or "MISSING", "| children:", #script:GetChildren())
-
-print("[ID] SCRIPT:", script and script:GetFullName() or "NIL")
-print("[ID] CLASS:", script and script.ClassName or "NIL")
-print("[ID] PARENT:", script and script.Parent and script.Parent:GetFullName() or "NIL")
-print("[BOOT CHECK] isfile:", type(isfile))
-print("[BOOT CHECK] writefile:", type(writefile))
-print("[BOOT CHECK] game.HttpGet:", type(game.HttpGet))
-print("[BOOT CHECK] game.GetObjects:", type(game.GetObjects))
 -- Soundtrack
 if not isfile("Internal.mp3") then 
 	writefile("Internal.mp3",game:HttpGet("https://github.com/gObl00x/Soundtracks/raw/refs/heads/main/Internal.mp3"))
@@ -100,65 +91,17 @@ ROBLOXIDLEANIMATION.AnimationId = "http://www.roblox.com/asset/?id=180435571"
 local WEAPONGUI = IT("ScreenGui", PlayerGui)
 WEAPONGUI.Name = "Weapon GUI"
 WEAPONGUI.ResetOnSpawn = false
-local LS = game:GetService("LogService")
-LS.MessageOut:Connect(function(m, t)
-  if m:find("FakeMouse") then print("[LOG]", os.clock(), t.Name, m) end
-end)
-local SC = game:GetService("ScriptContext")
-
-SC.Error:Connect(function(msg, trace, scr)
-    print(
-        "[SCERR]",
-        os.clock(),
-        scr and scr:GetFullName() or "UNKNOWN",
-        msg,
-        trace
-    )
-end)
-task.spawn(function() error("SCERR_DIAGNOSTIC_SENTINEL") end)
-local function fmInfo(tag)
-  local fm = script:FindFirstChild("FakeMouse")
-  if not fm then print(tag, "MISSING") return end
-  local okD, d = pcall(function() return fm.Disabled end)
-  local okR, r = pcall(function() return fm.RunContext.Name end)
-  print(tag, os.clock(), fm.ClassName, "Disabled:", okD and tostring(d) or "n/a", "RunContext:", okR and r or "n/a")
-end
-fmInfo("[FM-PRE]")
 local fm = script:FindFirstChild("FakeMouse")
 if fm then
     fm.Disabled = false
 end
 script.Parent = WEAPONGUI
-fmInfo("[FM-POST]")
 Character.Archivable = true
 local SHADOW = Character:Clone()
 SHADOW.Parent = nil
 RootPart2 = SHADOW.HumanoidRootPart
 Torso2 = SHADOW.Torso
 Head2 = SHADOW.Head
-local function dumpHead(label, head)
-    if not head then
-        print("[HEAD " .. label .. "] NIL")
-        return
-    end
-
-    local kids = {}
-
-    for _, child in ipairs(head:GetChildren()) do
-        table.insert(kids, child.Name .. ":" .. child.ClassName)
-    end
-
-    print(
-        "[HEAD " .. label .. "]",
-        table.concat(kids, ", "),
-        "| SpecialMesh:",
-        head:FindFirstChildOfClass("SpecialMesh") and "YES" or "NO"
-    )
-end
-dumpHead("REAL", Head)
-dumpHead("C0", Head2)
-local C1Printed = false
-local C2Printed = false
 RightArm2 = SHADOW["Right Arm"]
 LeftArm2 = SHADOW["Left Arm"]
 RightLeg2 = SHADOW["Right Leg"]
@@ -1269,10 +1212,6 @@ end))
 			RightHip.C0 = Clerp(RightHip.C0, CF(1, -1, -0.01) * ANGLES(RAD(-12), RAD(80), RAD(0)) * ANGLES(RAD(-2), RAD(0), RAD(0)), 1 / Animation_Speed)
 			LeftHip.C0 = Clerp(LeftHip.C0, CF(-1, -1, -0.01) * ANGLES(RAD(0), RAD(-60), RAD(0)) * ANGLES(RAD(-2), RAD(0), RAD(0)), 1 / Animation_Speed)
 		until ATTACK == false
-		if not C1Printed then
-			C1Printed = true
-			dumpHead("C1", Head2)
-		end
 	end))
 	wait(1)
 
@@ -2716,10 +2655,6 @@ SHADOW_LIGHT.Brightness = SHADOW_LIGHT.Brightness +
 		elseif not c:IsA("Motor6D") then
 			c:Destroy()
 		end
-	end
-	if not C2Printed then
-		C2Printed = true
-		dumpHead("C2", Head2)
 	end
 end
 --//====================================================\\--
